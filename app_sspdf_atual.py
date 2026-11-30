@@ -1201,10 +1201,6 @@ async def api_relatorio_bo(oc_id: str = ""):
   .acoes{{margin-bottom:14px}}
   .btn-print{{background:#1d4ed8;color:#fff;border:none;padding:9px 14px;border-radius:6px;font-weight:bold;cursor:pointer;font-size:13px}}
   @media print{{.acoes{{display:none}} body{{margin:10px}}}}
-.painel-compacto{margin-top:8px;padding:8px;background:#0b101b;border:1px solid #1e293b;border-radius:6px;max-height:175px;overflow-y:auto;font-size:12px}
-.barra-acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.btn-mini{padding:4px 8px;border-radius:4px;border:1px solid #334155;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:11px}
-.btn-mini:hover{background:#334155}
 </style>
 </head>
 <body>
@@ -1250,37 +1246,6 @@ async def api_relatorio_bo(oc_id: str = ""):
     <div class="campo" style="margin-top:6px"><b>Retorno da Equipe:</b> {h(oc.get('retorno_bravo') or 'Sem retorno registrado')}</div>
     <div class="campo" style="margin-top:6px"><b>Status de Solucao:</b> {h(oc.get('aviso_solucao') or ('Solucao confirmada' if oc.get('solucao_pronta') else 'Em andamento / Aguardando'))}</div>
   </div>
-<div class="painel-compacto" id="painelOperacaoExtra">
-  <div><b>PERICIA / ZOOM / TREINO / SEGURANCA</b></div>
-  <div class="barra-acoes">
-    <button class="btn-mini" type="button" onclick="registrarFeedback('ACERTO')">Marcar Acerto</button>
-    <button class="btn-mini" type="button" onclick="registrarFeedback('ERRO')">Marcar Erro</button>
-    <button class="btn-mini" type="button" onclick="atualizarAuditoria()">Ver Log/Seguranca</button>
-  </div>
-  <div id="statusExtra" style="margin-top:6px;color:#94a3b8;word-break:break-word">Pronto para registro de treino, pericia e auditoria de acesso.</div>
-</div>
-<script>
-async function registrarFeedback(veredito){
-  const el = document.getElementById("statusExtra");
-  try{
-    const r = await fetch("/api/feedback/ocorrencia", {
-      method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({veredito, ator:"ALFA"})
-    });
-    const d = await r.json();
-    if(el) el.textContent = "Registrado " + veredito + " | Amostras treino: " + (d.total_amostras||0);
-  }catch(e){ if(el) el.textContent = "Falha ao registrar feedback."; }
-}
-async function atualizarAuditoria(){
-  const el = document.getElementById("statusExtra");
-  try{
-    const r = await fetch("/api/seguranca/auditoria");
-    const d = await r.json();
-    const ult = (d.auditoria||[]).slice(0,3).map(x => x.ts + " [" + x.ator + "] " + x.acao).join(" | ");
-    if(el) el.textContent = "Amostras: " + (d.feedback_count||0) + " | " + (ult || "Sem registros recentes.");
-  }catch(e){ if(el) el.textContent = "Falha ao ler auditoria."; }
-}
-</script>
 </body>
 </html>"""
     return HTMLResponse(content=html_bo)
