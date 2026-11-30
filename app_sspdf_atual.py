@@ -384,6 +384,65 @@ def _normalizar_caixa(caixa, w: int, h: int):
         return (x1, y1, x2, y2)
     return None
 
+import hashlib, time
+from collections import defaultdict, deque
+
+_FALHAS_LOGIN = defaultdict(deque)
+_BLOQUEIOS_LOGIN = {}
+_LOG_AUDITORIA = deque(maxlen=300)
+_FEEDBACK_TREINO = deque(maxlen=500)
+
+def _registrar_auditoria(ator: str, acao: str, detalhe: str = ""):
+    _LOG_AUDITORIA.appendleft({
+        "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "ator": (ator or "ALFA")[:40],
+        "acao": acao[:60],
+        "detalhe": detalhe[:160],
+    })
+
+def _verificar_tentativa_acesso(ator: str, sucesso: bool):
+    chave = (ator or "ALFA").strip().upper()[:40]
+    agora = time.time()
+    if chave in _BLOQUEIOS_LOGIN and agora < _BLOQUEIOS_LOGIN[chave]:
+        _registrar_auditoria(chave, "BLOQUEIO_ATIVO", "Tentativa durante bloqueio temporario")
+        return False, "Acesso temporariamente bloqueado por tentativas repetidas."
+    if sucesso:
+        _FALHAS_LOGIN[chave].clear()
+        _registrar_auditoria(chave, "ACESSO_OK", "Entrada validada no painel")
+        return True, "OK"
+    dq = _FALHAS_LOGIN[chave]
+    while dq and agora - dq[0] > 300:
+        dq.popleft()
+    dq.append(agora)
+    _registrar_auditoria(chave, "FALHA_ACESSO", f"Falha #{len(dq)} em 5 min")
+    if len(dq) >= 4:
+        _BLOQUEIOS_LOGIN[chave] = agora + 600
+        dq.clear()
+        _registrar_auditoria(chave, "BLOQUEIO_GERADO", "Bloqueado por 10 min")
+        return False, "Bloqueado por 10 minutos apos multiplas falhas."
+    return False, "Falha de validacao de acesso."
+
+def _gerar_sha256_bytes(dados: bytes) -> str:
+    return hashlib.sha256(dados).hexdigest()
+
+def _melhorar_imagem_pericia(caminho: Path, zoom: float = 1.5, nitidez: float = 1.6, contraste: float = 1.25) -> bytes:
+    from io import BytesIO
+    from PIL import ImageEnhance
+    with Image.open(caminho) as im:
+        rgb = im.convert("RGB")
+        w, h = rgb.size
+        z = max(1.0, min(4.0, float(zoom)))
+        if z > 1.0:
+            nw, nh = max(1, int(round(w / z))), max(1, int(round(h / z)))
+            x1, y1 = max(0, (w - nw) // 2), max(0, (h - nh) // 2)
+            rgb = rgb.crop((x1, y1, x1 + nw, y1 + nh)).resize((w, h), Image.Resampling.LANCZOS)
+        rgb = ImageEnhance.Contrast(rgb).enhance(max(0.5, min(2.5, float(contraste))))
+        rgb = ImageEnhance.Sharpness(rgb).enhance(max(0.5, min(3.5, float(nitidez))))
+        out = BytesIO()
+        rgb.save(out, format="JPEG", quality=95)
+        return out.getvalue()
+
+
 def desenhar_retangulo_arma(caminho: Path, caixa, rotulo: str = "ARMA", caixas_extras=None) -> bytes:
     with Image.open(caminho) as im:
         im_rgb = im.convert("RGB")
@@ -1142,6 +1201,10 @@ async def api_relatorio_bo(oc_id: str = ""):
   .acoes{{margin-bottom:14px}}
   .btn-print{{background:#1d4ed8;color:#fff;border:none;padding:9px 14px;border-radius:6px;font-weight:bold;cursor:pointer;font-size:13px}}
   @media print{{.acoes{{display:none}} body{{margin:10px}}}}
+.painel-compacto{margin-top:8px;padding:8px;background:#0b101b;border:1px solid #1e293b;border-radius:6px;max-height:175px;overflow-y:auto;font-size:12px}
+.barra-acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.btn-mini{padding:4px 8px;border-radius:4px;border:1px solid #334155;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:11px}
+.btn-mini:hover{background:#334155}
 </style>
 </head>
 <body>
@@ -1187,6 +1250,37 @@ async def api_relatorio_bo(oc_id: str = ""):
     <div class="campo" style="margin-top:6px"><b>Retorno da Equipe:</b> {h(oc.get('retorno_bravo') or 'Sem retorno registrado')}</div>
     <div class="campo" style="margin-top:6px"><b>Status de Solucao:</b> {h(oc.get('aviso_solucao') or ('Solucao confirmada' if oc.get('solucao_pronta') else 'Em andamento / Aguardando'))}</div>
   </div>
+<div class="painel-compacto" id="painelOperacaoExtra">
+  <div><b>PERICIA / ZOOM / TREINO / SEGURANCA</b></div>
+  <div class="barra-acoes">
+    <button class="btn-mini" type="button" onclick="registrarFeedback('ACERTO')">Marcar Acerto</button>
+    <button class="btn-mini" type="button" onclick="registrarFeedback('ERRO')">Marcar Erro</button>
+    <button class="btn-mini" type="button" onclick="atualizarAuditoria()">Ver Log/Seguranca</button>
+  </div>
+  <div id="statusExtra" style="margin-top:6px;color:#94a3b8;word-break:break-word">Pronto para registro de treino, pericia e auditoria de acesso.</div>
+</div>
+<script>
+async function registrarFeedback(veredito){
+  const el = document.getElementById("statusExtra");
+  try{
+    const r = await fetch("/api/feedback/ocorrencia", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({veredito, ator:"ALFA"})
+    });
+    const d = await r.json();
+    if(el) el.textContent = "Registrado " + veredito + " | Amostras treino: " + (d.total_amostras||0);
+  }catch(e){ if(el) el.textContent = "Falha ao registrar feedback."; }
+}
+async function atualizarAuditoria(){
+  const el = document.getElementById("statusExtra");
+  try{
+    const r = await fetch("/api/seguranca/auditoria");
+    const d = await r.json();
+    const ult = (d.auditoria||[]).slice(0,3).map(x => x.ts + " [" + x.ator + "] " + x.acao).join(" | ");
+    if(el) el.textContent = "Amostras: " + (d.feedback_count||0) + " | " + (ult || "Sem registros recentes.");
+  }catch(e){ if(el) el.textContent = "Falha ao ler auditoria."; }
+}
+</script>
 </body>
 </html>"""
     return HTMLResponse(content=html_bo)
@@ -1619,6 +1713,31 @@ setInterval(atualizar, 1000);
 </script>
 </body>
 </html>"""
+
+
+@app.post("/api/seguranca/acesso")
+async def api_seguranca_acesso(payload: dict):
+    ator = str(payload.get("ator") or "ALFA")
+    sucesso = bool(payload.get("sucesso", False))
+    ok, msg = _verificar_tentativa_acesso(ator, sucesso)
+    return {"ok": ok, "mensagem": msg, "auditoria": list(_LOG_AUDITORIA)[:25]}
+
+@app.get("/api/seguranca/auditoria")
+async def api_seguranca_auditoria():
+    return {"auditoria": list(_LOG_AUDITORIA)[:50], "feedback_count": len(_FEEDBACK_TREINO)}
+
+@app.post("/api/feedback/ocorrencia")
+async def api_feedback_ocorrencia(payload: dict):
+    item = {
+        "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "ocorrencia_id": str(payload.get("ocorrencia_id") or ""),
+        "veredito": str(payload.get("veredito") or "ACERTO").upper(),
+        "ator": str(payload.get("ator") or "ALFA")[:40],
+        "obs": str(payload.get("obs") or "")[:140],
+    }
+    _FEEDBACK_TREINO.appendleft(item)
+    _registrar_auditoria(item["ator"], f"FEEDBACK_{item['veredito']}", item["ocorrencia_id"])
+    return {"salvo": True, "total_amostras": len(_FEEDBACK_TREINO), "ultimos": list(_FEEDBACK_TREINO)[:15]}
 
 
 if __name__ == "__main__":
