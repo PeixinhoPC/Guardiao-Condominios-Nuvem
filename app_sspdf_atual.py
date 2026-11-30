@@ -1241,7 +1241,8 @@ async def api_relatorio_bo(oc_id: str = ""):
     <div class="campo" style="margin-top:6px"><b>Condicao do Local:</b> {h(oc.get('detalhes_cena'))}</div>
   </div>
   <div class="sec">
-    <h2>4. DESPACHO E DESFECHO OPERACIONAL</h2>
+    <h2>SHA-256 Evidencia: ver hash do arquivo original na auditoria
+4. DESPACHO E DESFECHO OPERACIONAL</h2>
     <div class="campo"><b>Despacho de Unidade:</b> {h(oc.get('unidade_bravo') or 'Nao despachado')}</div>
     <div class="campo" style="margin-top:6px"><b>Retorno da Equipe:</b> {h(oc.get('retorno_bravo') or 'Sem retorno registrado')}</div>
     <div class="campo" style="margin-top:6px"><b>Status de Solucao:</b> {h(oc.get('aviso_solucao') or ('Solucao confirmada' if oc.get('solucao_pronta') else 'Em andamento / Aguardando'))}</div>
@@ -1308,7 +1309,7 @@ async def acompanhar_ocorrencia(req: Request):
     if acompanhando:
         _atualizar_ocorrencia_por_id(oc_id, lambda o: o.update({
             "acompanhando": True,
-            "situacao_fluxo": "EM ACOMPANHAMENTO",
+            "situacao_fluxo": "AGUARDANDO ARQUIVAMENTO / ENCERRADO PELA EQUIPE",
             "etapa_retorno": 3 if not o.get("solucao_pronta") else 4,
             "solucao_pronta": False,
             "aviso_solucao": ""
