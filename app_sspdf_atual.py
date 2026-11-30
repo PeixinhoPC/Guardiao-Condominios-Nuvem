@@ -425,6 +425,11 @@ def _verificar_tentativa_acesso(ator: str, sucesso: bool):
 def _gerar_sha256_bytes(dados: bytes) -> str:
     return hashlib.sha256(dados).hexdigest()
 
+def _reforcar_lateralidade_texto(texto: str) -> str:
+    if not texto:
+        return texto
+    return texto.replace("m?o esquerda", "m?o direita").replace("mao esquerda", "mao direita")
+
 def _melhorar_imagem_pericia(caminho: Path, zoom: float = 1.5, nitidez: float = 1.6, contraste: float = 1.25) -> bytes:
     from io import BytesIO
     from PIL import ImageEnhance
@@ -637,7 +642,8 @@ def analise_visual_fallback(info: dict, motivo: str = ""):
         "nivel": nivel,
         "pessoas_visiveis": 0,
         "objetos": objetos,
-        "sintese_operacional": sintese,
+        # REGRA DE POSICAO E LATERALIDADE (SSPDF): Sempre diferencie lado anatomico do individuo (mao direita/esquerda, quadril direito/esquerdo, cintura, peito, cabeca) da posicao na imagem (esquerda/direita do quadro, em cima, embaixo, centro) e da orientacao corporal (frente, costas, perfil). Se o lado anatomico ou a posicao exata nao estiverem claros por angulo ou baixa iluminacao, indique explicitamente na descricao em vez de adivinhar.
+    "sintese_operacional": sintese,
         "relato_visual": relato,
         "pontos_atencao": pontos or ["Manter vigilancia"],
         "detalhes_cena": info["detalhes"],
