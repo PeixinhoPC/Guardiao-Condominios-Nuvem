@@ -1249,7 +1249,7 @@ async def api_relatorio_bo(oc_id: str = ""):
     <h2>1. IDENTIFICACAO E LOCALIZACAO</h2>
     <div class="grid">
       <div class="campo"><b>Data/Hora do Registro:</b> {h(oc.get('data_hora'))}</div>
-      <div class="campo"><b>Situacao Atual:</b> {h(oc.get('situacao_fluxo'))}</div>
+      <div class="campo"><b>Situacao Atual:</b> {h("AGUARDANDO ARQUIVAMENTO / ENCERRADO PELA EQUIPE" if (oc.get("solucao_pronta") or "concluiu a ocorrencia" in str(oc.get("retorno_bravo") or "") or "SOLUCAO INFORMADA POR" in str(oc.get("aviso_solucao") or "")) else oc.get("situacao_fluxo"))}</div>
       <div class="campo"><b>Nivel de Risco:</b> {h(oc.get('nivel'))}</div>
       <div class="campo"><b>Classificacao:</b> {h(oc.get('status'))}</div>
       <div class="campo" style="grid-column:1/-1"><b>Endereco / Local:</b> {h(oc.get('endereco'))}</div>
@@ -1259,6 +1259,7 @@ async def api_relatorio_bo(oc_id: str = ""):
     <h2>2. EVIDENCIA VISUAL REGISTRADA</h2>
     <img class="foto-bo" src="{h(img_url)}" alt="Evidencia visual">
     <div class="campo" style="margin-top:6px"><b>Arquivo de Referencia:</b> {h(oc.get('arquivo'))} | <b>Pessoas Visiveis:</b> {h(oc.get('pessoas_visiveis', 0))}</div>
+    <div class="campo" style="margin-top:6px"><b>SHA-256 Evidencia:</b> {h(_calcular_sha256_referencia(oc.get('arquivo')))}</div>
   </div>
   <div class="sec">
     <h2>3. ANALISE SITUACIONAL</h2>
@@ -1269,8 +1270,7 @@ async def api_relatorio_bo(oc_id: str = ""):
     <div class="campo" style="margin-top:6px"><b>Condicao do Local:</b> {h(oc.get('detalhes_cena'))}</div>
   </div>
   <div class="sec">
-    <h2>{_calcular_sha256_referencia(ref_arquivo)}
-4. DESPACHO E DESFECHO OPERACIONAL</h2>
+    <h2>4. DESPACHO E DESFECHO OPERACIONAL</h2>
     <div class="campo"><b>Despacho de Unidade:</b> {h(oc.get('unidade_bravo') or 'Nao despachado')}</div>
     <div class="campo" style="margin-top:6px"><b>Retorno da Equipe:</b> {h(oc.get('retorno_bravo') or 'Sem retorno registrado')}</div>
     <div class="campo" style="margin-top:6px"><b>Status de Solucao:</b> {h(oc.get('aviso_solucao') or ('Solucao confirmada' if oc.get('solucao_pronta') else 'Em andamento / Aguardando'))}</div>
