@@ -1496,6 +1496,10 @@ select,input{background:#0b101b;color:#fff;border:1px solid #334155;border-radiu
 .selo-e2{background:#d97706;color:#ffffff}
 .selo-e3{background:#7e22ce;color:#ffffff}
 .selo-e4{background:#ffffff;color:#052e16}
+.tela-login-overlay{position:fixed;inset:0;background:rgba(2,6,23,0.96);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+.caixa-login{width:100%;max-width:420px;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:18px;color:#f8fafc;font-size:13px}
+.caixa-login input,.caixa-login select{width:100%;margin-top:6px;margin-bottom:10px;padding:8px;border-radius:5px;border:1px solid #475569;background:#020617;color:#f8fafc}
+.banner-bloqueio-master{display:none;margin:8px 0;padding:10px;border-radius:6px;border:1px solid #ef4444;background:#450a0a;color:#fecaca;font-size:12px}
 </style>
 </head>
 <body>
@@ -1705,10 +1709,104 @@ async function atualizar(){
 atualizar();
 setInterval(atualizar, 1000);
 </script>
+<div id="bannerBloqueioMaster" class="banner-bloqueio-master">
+  <b>SISTEMA BLOQUEADO PELO COORDENADOR GERAL:</b> <span id="textoBloqueioMaster">Operacao suspensa.</span>
+</div>
+<div id="telaLoginOverlay" class="tela-login-overlay">
+  <div class="caixa-login">
+    <div style="font-weight:700;font-size:15px;margin-bottom:6px">GUARDIAO SSPDF ? ACESSO RESTRITO</div>
+    <div style="color:#94a3b8;font-size:12px;margin-bottom:10px">Selecione o perfil e digite a senha para acessar o painel.</div>
+    <label for="perfilAcesso">Perfil</label>
+    <select id="perfilAcesso">
+      <option value="COORDENADOR GERAL">COORDENADOR GERAL</option>
+      <option value="COORDENADOR ALFA">COORDENADOR ALFA</option>
+    </select>
+    <label for="senhaAcesso">Senha</label>
+    <input id="senhaAcesso" type="password" placeholder="Digite sua senha" autocomplete="off" />
+    <div class="barra-acoes">
+      <button class="btn-mini" type="button" onclick="entrarNoPainel()">Entrar</button>
+      <button class="btn-mini" type="button" onclick="alternarBloqueioMaster(true)">Bloquear Sistema (Coord. Geral)</button>
+      <button class="btn-mini" type="button" onclick="alternarBloqueioMaster(false)">Liberar Sistema (Coord. Geral)</button>
+    </div>
+    <div id="msgLoginPainel" style="margin-top:8px;color:#fbbf24;font-size:12px"></div>
+  </div>
+</div>
+<script>
+let SESSAO_PERFIL = "";
+let SESSAO_SENHA = "";
+
+async function checarEstadoBloqueio(){
+  try{
+    const r = await fetch("/api/seguranca/status");
+    if(!r.ok) return;
+    const d = await r.json();
+    const b = document.getElementById("bannerBloqueioMaster");
+    const t = document.getElementById("textoBloqueioMaster");
+    if(b && t){
+      if(d.bloqueado_master){
+        b.style.display = "block";
+        t.textContent = d.motivo || "Suspensao administrativa / pendente de pagamento.";
+      }else{
+        b.style.display = "none";
+      }
+    }
+  }catch(e){}
+}
+
+async function entrarNoPainel(){
+  const perfil = document.getElementById("perfilAcesso").value;
+  const senha = document.getElementById("senhaAcesso").value;
+  const msg = document.getElementById("msgLoginPainel");
+  try{
+    let r = await fetch("/api/seguranca/login", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({perfil, senha})
+    });
+    if(r.status === 404){
+      r = await fetch("/api/seguranca/acesso", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({perfil, senha})
+      });
+    }
+    const d = await r.json();
+    const ok = Boolean(d.autorizado || d.ok);
+    if(ok){
+      SESSAO_PERFIL = perfil;
+      SESSAO_SENHA = senha;
+      document.getElementById("telaLoginOverlay").style.display = "none";
+      await checarEstadoBloqueio();
+    }else{
+      if(msg) msg.textContent = d.mensagem || d.detalhe || "Acesso negado.";
+    }
+  }catch(e){
+    if(msg) msg.textContent = "Erro ao validar acesso.";
+  }
+}
+
+async function alternarBloqueioMaster(bloquear){
+  const senha_master = document.getElementById("senhaAcesso").value;
+  const msg = document.getElementById("msgLoginPainel");
+  const motivo = bloquear ? "Bloqueio total acionado pelo COORDENADOR GERAL" : "";
+  try{
+    const r = await fetch("/api/seguranca/master/bloqueio", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({senha_master, senha: senha_master, bloquear, motivo})
+    });
+    const d = await r.json();
+    if(msg) msg.textContent = d.mensagem || "";
+    await checarEstadoBloqueio();
+  }catch(e){
+    if(msg) msg.textContent = "Falha ao alterar bloqueio.";
+  }
+}
+
+checarEstadoBloqueio();
+</script>
 </body>
 </html>"""
 
 
+@app.post("/api/seguranca/login")
 @app.post("/api/seguranca/acesso")
 async def api_seguranca_acesso(payload: dict):
     ator = str(payload.get("ator") or "ALFA")
@@ -1738,5 +1836,4 @@ if __name__ == "__main__":
     import uvicorn
     porta = int(os.environ.get("PORT", 8000))
     uvicorn.run(app, host="0.0.0.0", port=porta, workers=1)
-
 
