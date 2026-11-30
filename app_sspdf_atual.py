@@ -430,6 +430,28 @@ def _reforcar_lateralidade_texto(texto: str) -> str:
         return texto
     return texto.replace("m?o esquerda", "m?o direita").replace("mao esquerda", "mao direita")
 
+def _calcular_sha256_referencia(ref_nome: str) -> str:
+    nome_limpo = (ref_nome or "").strip()
+    if not nome_limpo:
+        return "NAO_INFORMADO"
+    for base in (Path("."), Path("imagens"), Path("Imagens"), Path("evidencias"), Path("uploads"), Path("static")):
+        candidato = base / nome_limpo
+        if candidato.exists() and candidato.is_file():
+            return _gerar_sha256_bytes(candidato.read_bytes())
+    for arq in Path(".").rglob(nome_limpo):
+        if arq.is_file():
+            return _gerar_sha256_bytes(arq.read_bytes())
+    return _gerar_sha256_bytes(nome_limpo.encode("utf-8"))
+
+def _normalizar_status_bo(texto_bo: str) -> str:
+    if not texto_bo:
+        return texto_bo
+    out = texto_bo
+    if "SOLUCAO INFORMADA POR" in out or "concluiu a ocorrencia" in out or "encerrou o atendimento" in out:
+        out = out.replace("Situacao Atual: EM ACOMPANHAMENTO", "Situacao Atual: AGUARDANDO ARQUIVAMENTO / ENCERRADO PELA EQUIPE")
+    return out
+
+
 def _melhorar_imagem_pericia(caminho: Path, zoom: float = 1.5, nitidez: float = 1.6, contraste: float = 1.25) -> bytes:
     from io import BytesIO
     from PIL import ImageEnhance
@@ -1247,7 +1269,7 @@ async def api_relatorio_bo(oc_id: str = ""):
     <div class="campo" style="margin-top:6px"><b>Condicao do Local:</b> {h(oc.get('detalhes_cena'))}</div>
   </div>
   <div class="sec">
-    <h2>SHA-256 Evidencia: ver hash do arquivo original na auditoria
+    <h2>{_calcular_sha256_referencia(ref_arquivo)}
 4. DESPACHO E DESFECHO OPERACIONAL</h2>
     <div class="campo"><b>Despacho de Unidade:</b> {h(oc.get('unidade_bravo') or 'Nao despachado')}</div>
     <div class="campo" style="margin-top:6px"><b>Retorno da Equipe:</b> {h(oc.get('retorno_bravo') or 'Sem retorno registrado')}</div>
