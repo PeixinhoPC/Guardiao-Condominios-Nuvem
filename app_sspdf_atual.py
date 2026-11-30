@@ -400,6 +400,27 @@ def _registrar_auditoria(ator: str, acao: str, detalhe: str = ""):
         "detalhe": detalhe[:160],
     })
 
+def _validar_credencial_operador(perfil: str, senha: str) -> tuple[bool, str]:
+    import os
+    p_norm = (perfil or "").strip().upper()
+    s_dig = (senha or "").strip()
+    s_master = (os.getenv("GUARDIAO_SENHA_MASTER") or "").strip()
+    s_alfa = (os.getenv("GUARDIAO_SENHA_ALFA") or "").strip()
+    if not s_dig:
+        return False, "Digite a senha."
+    if "ALFA" in p_norm:
+        if s_alfa and s_dig == s_alfa:
+            return True, "Acesso autorizado (ALFA)."
+        if not s_alfa:
+            return False, "GUARDIAO_SENHA_ALFA nao configurada no ambiente."
+        return False, "Senha do ALFA incorreta."
+    if s_master and s_dig == s_master:
+        return True, "Acesso autorizado (MASTER)."
+    if not s_master:
+        return False, "GUARDIAO_SENHA_MASTER nao configurada no ambiente."
+    return False, "Senha incorreta."
+
+
 def _verificar_tentativa_acesso(ator: str, sucesso: bool):
     chave = (ator or "ALFA").strip().upper()[:40]
     agora = time.time()
@@ -1496,7 +1517,7 @@ select,input{background:#0b101b;color:#fff;border:1px solid #334155;border-radiu
 .selo-e2{background:#d97706;color:#ffffff}
 .selo-e3{background:#7e22ce;color:#ffffff}
 .selo-e4{background:#ffffff;color:#052e16}
-.tela-login-overlay{position:fixed;inset:0;background:rgba(2,6,23,0.96);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+.tela-login-overlay{position:fixed;inset:0;background:rgba(2,6,23,0.96);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px}
 .caixa-login{width:100%;max-width:420px;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:18px;color:#f8fafc;font-size:13px}
 .caixa-login input,.caixa-login select{width:100%;margin-top:6px;margin-bottom:10px;padding:8px;border-radius:5px;border:1px solid #475569;background:#020617;color:#f8fafc}
 .banner-bloqueio-master{display:none;margin:8px 0;padding:10px;border-radius:6px;border:1px solid #ef4444;background:#450a0a;color:#fecaca;font-size:12px}
@@ -1710,7 +1731,7 @@ atualizar();
 setInterval(atualizar, 1000);
 </script>
 <div id="bannerBloqueioMaster" class="banner-bloqueio-master">
-  <b>SISTEMA BLOQUEADO PELO COORDENADOR GERAL:</b> <span id="textoBloqueioMaster">Operacao suspensa.</span>
+  <b>SISTEMA BLOQUEADO PELO OPERADOR MASTER:</b> <span id="textoBloqueioMaster">Operacao suspensa.</span>
 </div>
 <div id="telaLoginOverlay" class="tela-login-overlay">
   <div class="caixa-login">
@@ -1718,7 +1739,7 @@ setInterval(atualizar, 1000);
     <div style="color:#94a3b8;font-size:12px;margin-bottom:10px">Selecione o perfil e digite a senha para acessar o painel.</div>
     <label for="perfilAcesso">Perfil</label>
     <select id="perfilAcesso">
-      <option value="COORDENADOR GERAL">COORDENADOR GERAL</option>
+      <option value="OPERADOR MASTER">OPERADOR MASTER</option>
       <option value="COORDENADOR ALFA">COORDENADOR ALFA</option>
     </select>
     <label for="senhaAcesso">Senha</label>
@@ -1786,7 +1807,7 @@ async function entrarNoPainel(){
 async function alternarBloqueioMaster(bloquear){
   const senha_master = document.getElementById("senhaAcesso").value;
   const msg = document.getElementById("msgLoginPainel");
-  const motivo = bloquear ? "Bloqueio total acionado pelo COORDENADOR GERAL" : "";
+  const motivo = bloquear ? "Bloqueio total acionado pelo OPERADOR MASTER" : "";
   try{
     const r = await fetch("/api/seguranca/master/bloqueio", {
       method:"POST", headers:{"Content-Type":"application/json"},
@@ -1809,10 +1830,15 @@ checarEstadoBloqueio();
 @app.post("/api/seguranca/login")
 @app.post("/api/seguranca/acesso")
 async def api_seguranca_acesso(payload: dict):
+    perfil = str(payload.get("perfil") or payload.get("ator") or "OPERADOR MASTER")
+    if "senha" in payload:
+        ok, msg = _validar_credencial_operador(perfil, str(payload.get("senha") or ""))
+        _verificar_tentativa_acesso(perfil, ok)
+        return {"ok": ok, "autorizado": ok, "mensagem": msg, "auditoria": list(_LOG_AUDITORIA)[:25]}
     ator = str(payload.get("ator") or "ALFA")
     sucesso = bool(payload.get("sucesso", False))
     ok, msg = _verificar_tentativa_acesso(ator, sucesso)
-    return {"ok": ok, "mensagem": msg, "auditoria": list(_LOG_AUDITORIA)[:25]}
+    return {"ok": ok, "autorizado": ok, "mensagem": msg, "auditoria": list(_LOG_AUDITORIA)[:25]}
 
 @app.get("/api/seguranca/auditoria")
 async def api_seguranca_auditoria():
