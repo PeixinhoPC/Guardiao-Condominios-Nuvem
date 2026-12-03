@@ -699,6 +699,7 @@ atualizar();
 setInterval(atualizar, 2000);
 </script>
 </body>
+<script>window.GUARDIAO_CONDOMINIO_CAMPOS = ['modulo_condominio','camera_id','local_area','ciclo','xixi_ou_urina_detectado','coco_ou_fezes_detectado','dejeto_pet_detectado','dejetos_pet','resumo_quadro_condominio'];</script>
 </html>"""
 
 
