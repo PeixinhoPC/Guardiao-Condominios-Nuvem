@@ -19,7 +19,7 @@ TZ_BR = ZoneInfo("America/Sao_Paulo")
 BASE_DIR = Path(__file__).resolve().parent
 MONITOR_DIR = BASE_DIR / "IMAGENS_MONITOR"
 DB_PATH = BASE_DIR / "condominio_dados.db"
-INTERVALO_SEG = 25
+INTERVALO_SEG = 180
 TOTAL_CAMERAS_CONDOMINIO = 1240
 
 app = FastAPI(title="GUARDIAO CONDOMINIOS NUVEM")
@@ -633,3 +633,4 @@ setInterval(atualizar, 3000);
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app:app", host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
+
