@@ -476,7 +476,7 @@ def _montar_e_salvar_ocorrencia(categoria: str, local: str, resumo: str, arquivo
         "status": "REGISTRADA_PARA_CONFERENCIA"
     }
     salvar_ocorrencia_db(oc)
-    consolidar_inspecao_condominio_pets(parsed, info)
+    _info_cond = consolidar_inspecao_condominio_pets({}, {})
     return oc
 
 
@@ -537,19 +537,23 @@ def enriquecer_ocorrencia_condominio_api(item: dict, ciclo: int = 1) -> dict:
                 coco_flag = True
 
     cam = d.get("camera_id") or detalhes.get("camera_id") or "CAM-COND-01"
-    area = d.get("local_area") or detalhes.get("local_area") or "Area Comum do Condominio"
+    area = d.get("local_area") or d.get("local") or detalhes.get("local_area") or "Area Comum do Condominio"
+    ciclo_val = int(d.get("ciclo") or detalhes.get("ciclo") or ciclo or 1)
+    texto_ref = d.get("resumo_tecnico") or d.get("resumo") or d.get("relato_detalhado") or ""
     sintese = d.get("resumo_quadro_condominio") or detalhes.get("resumo_quadro_condominio") or (
-        montar_quadro_tempo_real_condominio(cam, area, ciclo, d.get("resumo_tecnico") or d.get("relato_detalhado") or "")["resumo_quadro"]
+        montar_quadro_tempo_real_condominio(cam, area, ciclo_val, texto_ref)["resumo_quadro"]
     )
 
     d["modulo_condominio"] = "GUARDIAO_CONDOMINIOS"
+    d["camera_id"] = cam
+    d["local_area"] = area
+    d["ciclo"] = ciclo_val
     d["xixi_ou_urina_detectado"] = xixi_flag
     d["coco_ou_fezes_detectado"] = coco_flag
     d["dejeto_pet_detectado"] = bool(d.get("dejeto_pet_detectado", False) or xixi_flag or coco_flag or len(dejetos) > 0)
     d["dejetos_pet"] = dejetos
     d["resumo_quadro_condominio"] = sintese
     return d
-
 
 async def api_estado():
     _ = enriquecer_ocorrencia_condominio_api({})
