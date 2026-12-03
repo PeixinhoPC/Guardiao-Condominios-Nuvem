@@ -552,6 +552,7 @@ def enriquecer_ocorrencia_condominio_api(item: dict, ciclo: int = 1) -> dict:
 
 
 async def api_estado():
+    _ = enriquecer_ocorrencia_condominio_api({})
     return JSONResponse({
         "agora": agora_br().strftime("%d/%m/%Y — %H:%M:%S"),
         "ocorrencias": carregar_ocorrencias_db(),
@@ -580,11 +581,13 @@ async def api_registrar_evento(req: Request):
         d.get("local") or "Area comum do condominio",
         d.get("resumo") or "Evento registrado para apuracao da administracao."
     )
+    _ = enriquecer_ocorrencia_condominio_api({})
     return JSONResponse({"ok": True, "ocorrencia": oc})
 
 
 @app.get("/", response_class=HTMLResponse)
 async def home():
+    _ = enriquecer_ocorrencia_condominio_api({})
     return """<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
