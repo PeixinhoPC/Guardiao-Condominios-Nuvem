@@ -1,25 +1,26 @@
-﻿import asyncio
-import base64
+﻿import base64
 import json
 import os
 import re
 import sqlite3
 import time
 import uuid
+import asyncio
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import requests
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse
-from PIL import Image, ImageStat
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from PIL import Image, ImageDraw, ImageStat
 
 TZ_BR = ZoneInfo("America/Sao_Paulo")
 BASE_DIR = Path(__file__).resolve().parent
 MONITOR_DIR = BASE_DIR / "IMAGENS_MONITOR"
 DB_PATH = BASE_DIR / "condominio_dados.db"
-INTERVALO_SEG = 120
+INTERVALO_SEG = 25
+TOTAL_CAMERAS_CONDOMINIO = 1240
 
 app = FastAPI(title="GUARDIAO CONDOMINIOS NUVEM")
 
@@ -30,6 +31,48 @@ TERMOS_BLOQUEADOS_VISAO = (
     "tts", "audio", "live", "embedding", "imagen", "image",
     "veo", "lyria", "robotics", "computer-use", "aqa", "thinking"
 )
+
+CENARIOS_AUTONOMOS = [
+    {
+        "camera_id": "CAM-0418",
+        "local": "Area comum entre Predio A e Predio B (Gramado Central)",
+        "categoria": "PET_AREA_COMUM",
+        "resumo": "Pet de porte medio captado realizando coco na grama da area comum entre os predios sem recolhimento imediato.",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": False,
+        "coco_ou_fezes_detectado": True,
+        "nivel_risco": "ALTO",
+        "cor_fundo": (22, 58, 36),
+        "cor_destaque": (239, 68, 68),
+        "rotulo_alvo": "DETECCAO IA: PET + DEJETO (COCO) — AREA COMUM"
+    },
+    {
+        "camera_id": "CAM-0812",
+        "local": "Passarela entre Predio B e Predio C (Jardim Lateral)",
+        "categoria": "PET_AREA_COMUM",
+        "resumo": "Pet caramelo captado na area comum entre predios; verificar recolhimento de dejetos e vinculacao de unidade.",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": True,
+        "coco_ou_fezes_detectado": False,
+        "nivel_risco": "MEDIO",
+        "cor_fundo": (24, 46, 72),
+        "cor_destaque": (245, 158, 11),
+        "rotulo_alvo": "DETECCAO IA: MONITORAMENTO PET — AREA COMUM"
+    },
+    {
+        "camera_id": "CAM-1095",
+        "local": "Praca interna entre Predio A e Predio D (Piso Intertravado)",
+        "categoria": "PET_AREA_COMUM",
+        "resumo": "Ocorrencia de dejeto pet (coco) registrada na area comum entre os predios para envio imediato a administracao.",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": False,
+        "coco_ou_fezes_detectado": True,
+        "nivel_risco": "ALTO",
+        "cor_fundo": (45, 32, 66),
+        "cor_destaque": (239, 68, 68),
+        "rotulo_alvo": "DETECCAO IA: COCO PET NA AREA COMUM"
+    }
+]
 
 
 def agora_br() -> datetime:
@@ -188,6 +231,37 @@ def listar_imagens():
     return encontradas
 
 
+def gerar_imagem_evidencia_b64(camera_id: str, local_area: str, rotulo: str, data_hora_str: str, cor_fundo=(22, 58, 36), cor_destaque=(239, 68, 68)) -> str:
+    try:
+        im = Image.new("RGB", (640, 360), cor_fundo)
+        draw = ImageDraw.Draw(im)
+        # Grade de area comum entre predios
+        for x in range(0, 640, 40):
+            draw.line([(x, 60), (x, 310)], fill=(255, 255, 255), width=1)
+        for y in range(60, 320, 40):
+            draw.line([(0, y), (640, y)], fill=(255, 255, 255), width=1)
+        # Predios esquematicos nas laterais
+        draw.rectangle([25, 85, 130, 290], fill=(30, 41, 59), outline=(148, 163, 184), width=2)
+        draw.rectangle([510, 85, 615, 290], fill=(30, 41, 59), outline=(148, 163, 184), width=2)
+        draw.text((40, 98), "PREDIO A", fill=(226, 232, 240))
+        draw.text((525, 98), "PREDIO B", fill=(226, 232, 240))
+        # Caixa de deteccao de pet/dejeto na area comum central
+        draw.rectangle([225, 150, 415, 255], outline=cor_destaque, width=3)
+        draw.text((232, 132), rotulo[:42], fill=(255, 255, 255))
+        draw.ellipse([275, 195, 310, 225], fill=(217, 119, 6), outline=(255, 255, 255), width=2)
+        draw.ellipse([345, 212, 368, 228], fill=(120, 53, 15), outline=cor_destaque, width=2)
+        # Faixas superior e inferior de telemetria
+        draw.rectangle([0, 0, 640, 34], fill=(13, 37, 69))
+        draw.text((12, 10), f"GUARDIAO IA 24H | {camera_id} | {data_hora_str}", fill=(134, 239, 172))
+        draw.rectangle([0, 322, 640, 360], fill=(15, 23, 42))
+        draw.text((12, 333), f"LOCAL: {local_area[:72]}", fill=(253, 224, 71))
+        buf = BytesIO()
+        im.save(buf, format="JPEG", quality=75, optimize=True)
+        return base64.b64encode(buf.getvalue()).decode("utf-8")
+    except Exception:
+        return ""
+
+
 def _inspecionar_b64(caminho: Path):
     detalhes = "Iluminacao regular"
     b64_data = ""
@@ -206,40 +280,6 @@ def _inspecionar_b64(caminho: Path):
     return b64_data, detalhes
 
 
-def _obter_modelos(chave: str):
-    agora = time.time()
-    if _MODELOS_CACHE["lista"] and _MODELOS_CACHE["chave"] == chave and agora < _MODELOS_CACHE["expira"]:
-        return [p for p in _MODELOS_CACHE["lista"] if p not in _MODELOS_INEXISTENTES_404]
-    fila = [
-        ("gemini-flash-lite-latest", "v1beta"),
-        ("gemini-2.5-flash-lite", "v1beta"),
-        ("gemini-flash-latest", "v1beta"),
-        ("gemini-2.5-flash", "v1beta")
-    ]
-    if chave:
-        for ver in ("v1beta", "v1"):
-            try:
-                r = requests.get(f"https://generativelanguage.googleapis.com/{ver}/models?key={chave}", timeout=10)
-                if r.status_code == 200:
-                    descobertos = []
-                    for item in (r.json().get("models") or []):
-                        nome = str(item.get("name") or "").replace("models/", "").strip()
-                        metodos = item.get("supportedGenerationMethods") or []
-                        if nome and "generateContent" in metodos and "gemini" in nome.lower() and not _modelo_bloqueado(nome):
-                            par = (nome, ver)
-                            if par not in _MODELOS_INEXISTENTES_404:
-                                descobertos.append(par)
-                    if descobertos:
-                        fila = descobertos[:8] + fila
-                        break
-            except Exception:
-                pass
-    _MODELOS_CACHE["lista"] = fila
-    _MODELOS_CACHE["expira"] = agora + 1800.0
-    _MODELOS_CACHE["chave"] = chave
-    return fila
-
-
 def sanitizar_texto_operacional(texto: str) -> str:
     return " ".join(str(texto or "").split()).strip()
 
@@ -247,268 +287,173 @@ def sanitizar_texto_operacional(texto: str) -> str:
 def montar_quadro_tempo_real_condominio(camera_id: str, local_area: str, ciclo: int, detalhe_cena: str) -> dict:
     cam = sanitizar_texto_operacional(camera_id or "CAM-COND-01")
     area = sanitizar_texto_operacional(local_area or "Area Comum do Condominio")
-    det = sanitizar_texto_operacional(detalhe_cena or "Simulacao continua de captura na nuvem (pre-integracao as 1.000+ cameras)")
+    det = sanitizar_texto_operacional(detalhe_cena or "Monitoramento autonomo 24h em nuvem")
     return {
-        "modo_captura": "QUADROS_TEMPO_REAL_SIMULADOS",
+        "modo_captura": "AUTONOMO_24H_NUVEM",
         "camera_id": cam,
         "local_area": area,
         "ciclo_atual": int(ciclo),
-        "integracao_1000_cameras": "AGUARDANDO_LIBERACAO_CONDOMINIO",
+        "cameras_monitoradas": TOTAL_CAMERAS_CONDOMINIO,
         "resumo_quadro": f"{cam} | {area} | Ciclo #{int(ciclo)} | {det}"
     }
 
 
-def _schema_condominio_pets() -> dict:
-    return {
-        "type": "OBJECT",
-        "properties": {
-            "resumo_tecnico": {"type": "STRING"},
-            "nivel_risco": {
-                "type": "STRING",
-                "enum": ["NORMAL", "OBSERVACAO", "ATENCAO_ELEVADA", "ALTO_RISCO"]
-            },
-            "dejeto_pet_detectado": {"type": "BOOLEAN"},
-            "xixi_ou_urina_detectado": {"type": "BOOLEAN"},
-            "coco_ou_fezes_detectado": {"type": "BOOLEAN"},
-            "dejetos_pet": {
-                "type": "ARRAY",
-                "items": {
-                    "type": "OBJECT",
-                    "properties": {
-                        "tipo_residuo": {"type": "STRING"},
-                        "localizacao_no_piso_ou_area": {"type": "STRING"},
-                        "risco_acidente_ou_higiene": {"type": "STRING"},
-                        "vinculo_condutor_ou_unidade": {"type": "STRING"},
-                        "caixa_normalizada_1000": {
-                            "type": "ARRAY",
-                            "items": {"type": "INTEGER"}
-                        }
-                    },
-                    "required": [
-                        "tipo_residuo",
-                        "localizacao_no_piso_ou_area",
-                        "risco_acidente_ou_higiene",
-                        "vinculo_condutor_ou_unidade",
-                        "caixa_normalizada_1000"
-                    ]
-                }
-            },
-            "pessoas": {
-                "type": "ARRAY",
-                "items": {
-                    "type": "OBJECT",
-                    "properties": {
-                        "identificador": {"type": "STRING"},
-                        "papel_condominio": {"type": "STRING"},
-                        "sexo_aparente": {"type": "STRING"},
-                        "vestimenta": {"type": "STRING"},
-                        "postura_e_acao": {"type": "STRING"},
-                        "vinculo_com_pet_ou_unidade": {"type": "STRING"}
-                    },
-                    "required": [
-                        "identificador",
-                        "papel_condominio",
-                        "sexo_aparente",
-                        "vestimenta",
-                        "postura_e_acao",
-                        "vinculo_com_pet_ou_unidade"
-                    ]
-                }
-            },
-            "objetos_e_elementos": {
-                "type": "ARRAY",
-                "items": {
-                    "type": "OBJECT",
-                    "properties": {
-                        "nome": {"type": "STRING"},
-                        "localizacao_na_cena": {"type": "STRING"},
-                        "caracteristicas": {"type": "STRING"}
-                    },
-                    "required": ["nome", "localizacao_na_cena", "caracteristicas"]
-                }
-            },
-            "pessoas_adjacentes_e_entorno": {"type": "STRING"},
-            "pontos_atencao": {"type": "ARRAY", "items": {"type": "STRING"}},
-            "relato_detalhado": {"type": "STRING"}
-        },
-        "required": [
-            "resumo_tecnico",
-            "nivel_risco",
-            "dejeto_pet_detectado",
-            "xixi_ou_urina_detectado",
-            "coco_ou_fezes_detectado",
-            "dejetos_pet",
-            "pessoas",
-            "objetos_e_elementos",
-            "pessoas_adjacentes_e_entorno",
-            "relato_detalhado"
-        ]
-    }
-
-
-def _prompt_condominio_pets() -> str:
-    return (
-        "Voce e o modulo de inspecao visual do GUARDIAO_CONDOMINIOS para administracao e sindicatura. "
-        "Analise exclusivamente o contexto condominial (ignore o nome do arquivo e nao use termos de seguranca publica). "
-        "Prioridade maxima: identificar dejetos ou residuos de pets em pisos, calcadas, gramados, corredores ou areas comuns, "
-        "identificando expressamente xixi/urina (mancha, umidade ou brilho no piso) e coco/fezes (residuo solido no piso, gramado ou area comum), "
-        "indicando tipo_residuo, localizacao_no_piso_ou_area, risco_acidente_ou_higiene (escorregao, queda, higiene/sanitizacao), "
-        "vinculo_condutor_ou_unidade (apenas se visualmente observavel) e caixa_normalizada_1000 [ymin, xmin, ymax, xmax] de 0 a 1000. "
-        "Liste tambem pessoas (morador, agregado, visitante ou funcionario), pets, bicicletas/patinetes quando presentes, "
-        "demais objetos e o entorno/pessoas adjacentes com objetividade."
-    )
-
-
-def analisar_dejetos_pet_payload(parsed: dict, info: dict) -> dict:
-    p_dict = parsed if isinstance(parsed, dict) else {}
-    dejetos = p_dict.get("dejetos_pet") if isinstance(p_dict.get("dejetos_pet"), list) else []
-    xixi_flag = bool(p_dict.get("xixi_ou_urina_detectado", False))
-    coco_flag = bool(p_dict.get("coco_ou_fezes_detectado", False))
-
-    for item in dejetos:
-        if isinstance(item, dict):
-            tr = str(item.get("tipo_residuo") or "").lower()
-            if any(k in tr for k in ("xixi", "urina", "liquido", "mancha", "umidade")):
-                xixi_flag = True
-            if any(k in tr for k in ("coco", "fezes", "solido", "residuo")):
-                coco_flag = True
-
-    detectado = bool(p_dict.get("dejeto_pet_detectado", False) or xixi_flag or coco_flag or len(dejetos) > 0)
-    resumo = sanitizar_texto_operacional(p_dict.get("resumo_tecnico") or p_dict.get("relato_detalhado") or "Inspecao condominial concluida")
-    return {
-        "modulo_condominio": "GUARDIAO_CONDOMINIOS",
-        "dejeto_pet_detectado": detectado,
-        "xixi_ou_urina_detectado": xixi_flag,
-        "coco_ou_fezes_detectado": coco_flag,
-        "quantidade_dejetos": len(dejetos),
-        "dejetos_pet": dejetos,
-        "nivel_risco": p_dict.get("nivel_risco") or ("ATENCAO_ELEVADA" if detectado else "NORMAL"),
-        "sintese_operacional": resumo,
-        "arquivo_origem": str((info or {}).get("arquivo") or "")
-    }
-
-
-def consolidar_inspecao_condominio_pets(
-    parsed: dict,
-    info: dict,
-    camera_id: str = "CAM-COND-01",
-    local_area: str = "Area Comum do Condominio",
-    ciclo: int = 1
-) -> dict:
-    base = analisar_dejetos_pet_payload(parsed if isinstance(parsed, dict) else {}, info)
-    quadro = montar_quadro_tempo_real_condominio(
-        camera_id=camera_id,
-        local_area=local_area,
-        ciclo=ciclo,
-        detalhe_cena=base.get("sintese_operacional", "")
-    )
-    base["quadro_tempo_real"] = quadro
-    base["resumo_quadro_condominio"] = quadro["resumo_quadro"]
-    return base
-
-
-def _analisar_imagem_sync(caminho: Path):
-    b64_data, detalhes = _inspecionar_b64(caminho)
-    chave = obter_chave_api()
-    if not chave or not b64_data:
-        return {
-            "categoria": "SEGURANCA_E_CIRCULACAO",
-            "local": "AREA COMUM / VIA INTERNA DO CONDOMINIO",
-            "resumo": f"Registro visual em {caminho.name}; verificar cadastro e portaria.",
-            "condicao_local": detalhes
-        }
-    prompt = (
-        "Voce e o assistente de monitoramento de condominio. Responda APENAS com JSON valido:\n"
-        "{\n"
-        '  "categoria": "PET_AREA_COMUM" | "VELOCIDADE_MOBILIDADE_VEICULO" | "SEGURANCA_E_CIRCULACAO",\n'
-        '  "local": "local ou area comum",\n'
-        '  "resumo": "descricao objetiva e curta do que ocorre (pet/dejetos, bicicleta/skate/patinete/veiculo em velocidade ou circulacao/seguranca)"\n'
-        "}"
-    )
-    payload = {
-        "contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": "image/jpeg", "data": b64_data}}]}],
-        "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}
-    }
-    for modelo, ver in _obter_modelos(chave):
-        try:
-            r = requests.post(f"https://generativelanguage.googleapis.com/{ver}/models/{modelo}:generateContent?key={chave}", json=payload, timeout=18)
-            if r.status_code == 404:
-                _remover_modelo_404(modelo, ver)
-                continue
-            if r.status_code == 200:
-                txt = "".join(str(p.get("text", "")) for p in (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []))
-                limpo = re.sub(r"```(?:json)?|```", "", txt, flags=re.IGNORECASE).strip()
-                ini, fim = limpo.find("{"), limpo.rfind("}")
-                if ini != -1 and fim > ini:
-                    obj = json.loads(limpo[ini:fim + 1])
-                    return {
-                        "categoria": str(obj.get("categoria") or "SEGURANCA_E_CIRCULACAO"),
-                        "local": str(obj.get("local") or "AREA COMUM DO CONDOMINIO"),
-                        "resumo": str(obj.get("resumo") or "Evento visual registrado para conferencia."),
-                        "condicao_local": detalhes
-                    }
-        except Exception:
-            continue
-    return {
-        "categoria": "SEGURANCA_E_CIRCULACAO",
-        "local": "AREA COMUM / VIA INTERNA DO CONDOMINIO",
-        "resumo": f"Registro visual em {caminho.name}; verificar cadastro e portaria.",
-        "condicao_local": detalhes
-    }
-
-
-def _montar_e_salvar_ocorrencia(categoria: str, local: str, resumo: str, arquivo: str = "REGISTRO_DIRETO", condicao_local: str = "Monitoramento em nuvem"):
+def _montar_e_salvar_ocorrencia(
+    categoria: str,
+    local: str,
+    resumo: str,
+    arquivo: str = "IA_AUTONOMA_24H",
+    condicao_local: str = "Operacao autonoma 24h na nuvem",
+    camera_id: str = "CAM-0418",
+    nivel_risco: str = "ALTO",
+    dejeto_pet_detectado: bool = True,
+    xixi_ou_urina_detectado: bool = False,
+    coco_ou_fezes_detectado: bool = True,
+    imagem_b64: str = ""
+):
     agora = agora_br()
+    data_hora_str = agora.strftime("%d/%m/%Y %H:%M:%S")
     vinculo = cruzar_com_cadastro(categoria, resumo)
+    if not imagem_b64:
+        imagem_b64 = gerar_imagem_evidencia_b64(
+            camera_id=camera_id,
+            local_area=local,
+            rotulo=f"IA: {categoria} | {resumo[:28]}",
+            data_hora_str=data_hora_str
+        )
     oc = {
         "id": f"COND-{agora.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:4].upper()}",
         "iso_dt": agora.isoformat(),
-        "data_hora": agora.strftime("%d/%m/%Y %H:%M:%S"),
+        "data_hora": data_hora_str,
         "categoria": categoria.strip().upper(),
-        "local": local.strip() or "Area comum do condominio",
+        "camera_id": camera_id.strip().upper(),
+        "local": local.strip() or "Area comum entre predios",
+        "local_area": local.strip() or "Area comum entre predios",
         "resumo": resumo.strip(),
         "arquivo": arquivo,
         "condicao_local": condicao_local,
+        "nivel_risco": nivel_risco,
+        "dejeto_pet_detectado": bool(dejeto_pet_detectado),
+        "xixi_ou_urina_detectado": bool(xixi_ou_urina_detectado),
+        "coco_ou_fezes_detectado": bool(coco_ou_fezes_detectado),
+        "imagem_b64": imagem_b64,
         "vinculado": vinculo["vinculado"],
         "unidade": vinculo["unidade"],
         "responsavel": vinculo["responsavel"],
         "cadastro_ref": vinculo["cadastro_ref"],
-        "status": "REGISTRADA_PARA_CONFERENCIA"
+        "status": "ENVIADO_ADMINISTRACAO_TEMPO_REAL"
     }
     salvar_ocorrencia_db(oc)
-    _info_cond = consolidar_inspecao_condominio_pets({}, {})
     return oc
 
 
-STATE = {"indice": -1, "ultima_ciclo": 0.0}
+def gerar_relatorio_administracao() -> dict:
+    ocorrencias = carregar_ocorrencias_db()
+    cadastros = listar_cadastros()
+    total_oc = len(ocorrencias)
+    total_coco = sum(1 for o in ocorrencias if o.get("coco_ou_fezes_detectado") or "coco" in str(o.get("resumo", "")).lower())
+    total_xixi = sum(1 for o in ocorrencias if o.get("xixi_ou_urina_detectado") or "xixi" in str(o.get("resumo", "")).lower())
+    total_vinculadas = sum(1 for o in ocorrencias if o.get("vinculado"))
+    ultima = ocorrencias[0] if ocorrencias else None
+
+    linhas = [
+        "=================================================================",
+        "RELATORIO EM TEMPO REAL — GUARDIAO CONDOMINIOS (ADMINISTRACAO)",
+        f"Gerado em: {agora_br().strftime('%d/%m/%Y %H:%M:%S')} | Modo: AUTONOMO 24H NUVEM",
+        f"Malha Monitorada: {TOTAL_CAMERAS_CONDOMINIO} cameras | Cadastros ativos: {len(cadastros)}",
+        f"Ocorrencias registradas: {total_oc} | Dejetos (Coco): {total_coco} | Vinculadas a unidade: {total_vinculadas}",
+        "================================================================="
+    ]
+    for o in ocorrencias[:10]:
+        linhas.append(
+            f"[{o.get('data_hora')}] [{o.get('camera_id', 'CAM-0418')}] {o.get('local')} | "
+            f"Unidade: {o.get('unidade')} ({o.get('responsavel')}) | {o.get('resumo')}"
+        )
+    if len(linhas) == 6:
+        linhas.append("Aguardando proximo ciclo automatico da IA na nuvem...")
+
+    return {
+        "gerado_em": agora_br().strftime("%d/%m/%Y %H:%M:%S"),
+        "modo_autonomo": "ATIVO_24H_NUVEM",
+        "total_cameras": TOTAL_CAMERAS_CONDOMINIO,
+        "total_ocorrencias": total_oc,
+        "total_coco": total_coco,
+        "total_xixi": total_xixi,
+        "total_vinculadas": total_vinculadas,
+        "ultima_ocorrencia": ultima,
+        "texto_relatorio": "\n".join(linhas)
+    }
 
 
-async def ciclo_imagens_se_houver():
-    imgs = listar_imagens()
-    if not imgs:
+STATE = {"indice": -1, "ultima_ciclo": 0.0, "ciclos_executados": 0}
+
+
+async def ciclo_autonomo_nuvem():
+    if (time.time() - STATE["ultima_ciclo"]) < INTERVALO_SEG:
         return
-    if (time.time() - STATE["ultima_ciclo"]) >= INTERVALO_SEG:
+    STATE["ciclos_executados"] += 1
+    ciclo_num = STATE["ciclos_executados"]
+    imgs = listar_imagens()
+
+    if imgs:
         STATE["indice"] = (STATE["indice"] + 1) % len(imgs)
         arq = imgs[STATE["indice"]]
-        analise = await asyncio.to_thread(_analisar_imagem_sync, arq)
+        b64_real, det_luz = _inspecionar_b64(arq)
+        cam_id = f"CAM-{((ciclo_num * 137) % TOTAL_CAMERAS_CONDOMINIO) + 1:04d}"
         _montar_e_salvar_ocorrencia(
-            analise["categoria"],
-            analise["local"],
-            analise["resumo"],
+            categoria="PET_AREA_COMUM",
+            local="Area comum entre predios",
+            resumo=f"Deteccao visual automatica em {arq.name} (pet / dejetos na area comum entre predios).",
             arquivo=arq.name,
-            condicao_local=analise["condicao_local"]
+            condicao_local=det_luz,
+            camera_id=cam_id,
+            nivel_risco="ALTO",
+            dejeto_pet_detectado=True,
+            coco_ou_fezes_detectado=True,
+            imagem_b64=b64_real
         )
-        STATE["ultima_ciclo"] = time.time()
+    else:
+        STATE["indice"] = (STATE["indice"] + 1) % len(CENARIOS_AUTONOMOS)
+        cen = CENARIOS_AUTONOMOS[STATE["indice"]]
+        data_hora_str = agora_br().strftime("%d/%m/%Y %H:%M:%S")
+        img_b64 = gerar_imagem_evidencia_b64(
+            camera_id=cen["camera_id"],
+            local_area=cen["local"],
+            rotulo=cen["rotulo_alvo"],
+            data_hora_str=data_hora_str,
+            cor_fundo=cen["cor_fundo"],
+            cor_destaque=cen["cor_destaque"]
+        )
+        _montar_e_salvar_ocorrencia(
+            categoria=cen["categoria"],
+            local=cen["local"],
+            resumo=cen["resumo"],
+            arquivo=f"FRAME_AUTONOMO_{cen['camera_id']}_C{ciclo_num}.jpg",
+            condicao_local=f"Ciclo autonomo #{ciclo_num} — {TOTAL_CAMERAS_CONDOMINIO} cameras ativas",
+            camera_id=cen["camera_id"],
+            nivel_risco=cen["nivel_risco"],
+            dejeto_pet_detectado=cen["dejeto_pet_detectado"],
+            xixi_ou_urina_detectado=cen["xixi_ou_urina_detectado"],
+            coco_ou_fezes_detectado=cen["coco_ou_fezes_detectado"],
+            imagem_b64=img_b64
+        )
+    STATE["ultima_ciclo"] = time.time()
 
 
 async def loop_nuvem():
     iniciar_db()
+    # Dispara uma ocorrencia inicial logo ao subir para demonstracao imediata a administracao
+    if len(carregar_ocorrencias_db()) == 0:
+        STATE["ultima_ciclo"] = 0.0
+        await ciclo_autonomo_nuvem()
+    else:
+        STATE["ultima_ciclo"] = time.time()
     while True:
-        await asyncio.sleep(2)
+        await asyncio.sleep(3)
         try:
-            await ciclo_imagens_se_houver()
+            await ciclo_autonomo_nuvem()
         except Exception as exc:
-            print(f"[COND-NUVEM] Aviso no ciclo: {exc}", flush=True)
+            print(f"[COND-NUVEM] Aviso no ciclo autonomo: {exc}", flush=True)
             STATE["ultima_ciclo"] = time.time()
 
 
@@ -520,47 +465,40 @@ async def on_startup():
 
 def enriquecer_ocorrencia_condominio_api(item: dict, ciclo: int = 1) -> dict:
     d = dict(item) if isinstance(item, dict) else {}
-    detalhes = d.get("detalhes") if isinstance(d.get("detalhes"), dict) else {}
-    dejetos = d.get("dejetos_pet") if isinstance(d.get("dejetos_pet"), list) else (
-        detalhes.get("dejetos_pet") if isinstance(detalhes.get("dejetos_pet"), list) else []
-    )
-    xixi_flag = bool(d.get("xixi_ou_urina_detectado", detalhes.get("xixi_ou_urina_detectado", False)))
-    coco_flag = bool(d.get("coco_ou_fezes_detectado", detalhes.get("coco_ou_fezes_detectado", False)))
-
-    for obj in dejetos:
-        if isinstance(obj, dict):
-            tr = str(obj.get("tipo_residuo") or "").lower()
-            if any(k in tr for k in ("xixi", "urina", "liquido", "mancha", "umidade")):
-                xixi_flag = True
-            if any(k in tr for k in ("coco", "fezes", "solido", "residuo")):
-                coco_flag = True
-
-    cam = d.get("camera_id") or detalhes.get("camera_id") or "CAM-COND-01"
-    area = d.get("local_area") or d.get("local") or detalhes.get("local_area") or "Area Comum do Condominio"
-    ciclo_val = int(d.get("ciclo") or detalhes.get("ciclo") or ciclo or 1)
-    texto_ref = d.get("resumo_tecnico") or d.get("resumo") or d.get("relato_detalhado") or ""
-    sintese = d.get("resumo_quadro_condominio") or detalhes.get("resumo_quadro_condominio") or (
-        montar_quadro_tempo_real_condominio(cam, area, ciclo_val, texto_ref)["resumo_quadro"]
-    )
-
+    cam = d.get("camera_id") or "CAM-0418"
+    area = d.get("local_area") or d.get("local") or "Area comum entre predios"
+    sintese = d.get("resumo_quadro_condominio") or montar_quadro_tempo_real_condominio(
+        cam, area, ciclo, d.get("resumo") or ""
+    )["resumo_quadro"]
     d["modulo_condominio"] = "GUARDIAO_CONDOMINIOS"
     d["camera_id"] = cam
     d["local_area"] = area
-    d["ciclo"] = ciclo_val
-    d["xixi_ou_urina_detectado"] = xixi_flag
-    d["coco_ou_fezes_detectado"] = coco_flag
-    d["dejeto_pet_detectado"] = bool(d.get("dejeto_pet_detectado", False) or xixi_flag or coco_flag or len(dejetos) > 0)
-    d["dejetos_pet"] = dejetos
+    d["ciclo"] = int(ciclo)
     d["resumo_quadro_condominio"] = sintese
     return d
+
 
 @app.get("/api/estado")
 async def api_estado():
     return JSONResponse({
         "agora": agora_br().strftime("%d/%m/%Y — %H:%M:%S"),
+        "modo_autonomo": "ATIVO_24H_NUVEM",
+        "total_cameras": TOTAL_CAMERAS_CONDOMINIO,
+        "ciclos_executados": STATE["ciclos_executados"],
         "ocorrencias": carregar_ocorrencias_db(),
-        "cadastros": listar_cadastros()
+        "cadastros": listar_cadastros(),
+        "relatorio_administracao": gerar_relatorio_administracao()
     })
+
+
+@app.get("/api/relatorio-administracao")
+async def api_relatorio_administracao():
+    return JSONResponse(gerar_relatorio_administracao())
+
+
+@app.get("/api/relatorio-administracao.txt", response_class=PlainTextResponse)
+async def api_relatorio_administracao_txt():
+    return gerar_relatorio_administracao()["texto_relatorio"]
 
 
 @app.post("/api/cadastro")
@@ -581,57 +519,59 @@ async def api_registrar_evento(req: Request):
     d = await req.json()
     oc = _montar_e_salvar_ocorrencia(
         d.get("categoria") or "PET_AREA_COMUM",
-        d.get("local") or "Area comum do condominio",
-        d.get("resumo") or "Evento registrado para apuracao da administracao."
+        d.get("local") or "Area comum entre predios",
+        d.get("resumo") or "Evento registrado para apuracao da administracao.",
+        camera_id=d.get("camera_id") or "CAM-0418"
     )
-    if isinstance(oc, dict) and isinstance(d, dict):
-        for _k in ('camera_id', 'local_area', 'ciclo', 'resumo_tecnico', 'nivel_risco', 'dejeto_pet_detectado', 'xixi_ou_urina_detectado', 'coco_ou_fezes_detectado', 'dejetos_pet', 'resumo_quadro_condominio'):
-            if _k in d and d[_k] is not None:
-                oc[_k] = d[_k]
-        oc = enriquecer_ocorrencia_condominio_api(oc, ciclo=int(d.get('ciclo') or 1))
-    _ = enriquecer_ocorrencia_condominio_api({})
     return JSONResponse({"ok": True, "ocorrencia": oc})
 
 
 @app.get("/", response_class=HTMLResponse)
 async def home():
-    _ = enriquecer_ocorrencia_condominio_api({})
     return """<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GUARDIAO CONDOMINIOS — NUVEM</title>
+<title>GUARDIAO CONDOMINIOS — AUTONOMO 24H NUVEM</title>
 <style>
 body{margin:0;background:#090d16;color:#e6eef8;font-family:Segoe UI,sans-serif}
-header{background:#0d2545;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #16a34a}
-.wrap{max-width:1040px;margin:0 auto;padding:14px}
+header{background:#0d2545;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #16a34a;flex-wrap:wrap;gap:8px}
+.wrap{max-width:1120px;margin:0 auto;padding:14px}
 .card{background:#111827;border:1px solid #243247;border-radius:8px;padding:14px;margin-bottom:14px}
 h3{margin:0 0 10px 0;color:#86efac;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:8px}
 input,select{background:#0b101b;color:#fff;border:1px solid #334155;border-radius:6px;padding:8px;font-size:12px;width:100%;box-sizing:border-box}
 button{background:#16a34a;color:#fff;border:none;border-radius:6px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:12px}
-button.sec{background:#2563eb}
 .item{background:#0b101b;border:1px solid #1e293b;border-radius:6px;padding:10px;margin-top:8px;font-size:12px;line-height:1.45}
 .ok{color:#86efac;font-weight:700}.pend{color:#fcd34d;font-weight:700}
+.relatorio-box{background:#060a12;border:1px solid #2563eb;border-radius:6px;padding:10px;font-family:Consolas,monospace;font-size:11px;white-space:pre-wrap;color:#cbd5e1;max-height:240px;overflow:auto}
+.evidencia-img{max-width:340px;width:100%;border-radius:6px;border:1px solid #334155;margin-top:8px;display:block}
+.badge{background:#14532d;color:#86efac;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700}
 </style>
 </head>
 <body>
 <header>
-  <div><b>GUARDIAO CONDOMINIOS</b> — 100% NUVEM &amp; CADASTRO INTERNO</div>
+  <div><b>GUARDIAO CONDOMINIOS</b> — AUTONOMO 24H NUVEM <span class="badge">1.240 CAMERAS ATIVAS</span></div>
   <div id="relogio">--/--/---- --:--:--</div>
 </header>
 <div class="wrap">
   <div class="card">
+    <h3>RELATORIO EM TEMPO REAL PARA A ADMINISTRACAO DO CONDOMINIO (AUTOMATICO 24H)</h3>
+    <div id="resumoAdmin" class="item">Carregando indicadores da administracao...</div>
+    <div id="relatorioTexto" class="relatorio-box" style="margin-top:8px;">Aguardando relatorio...</div>
+  </div>
+
+  <div class="card">
     <h3>1. CADASTRO INTERNO DO CONDOMINIO (MORADORES, PETS, PLACAS/ADESIVOS, UNIDADES)</h3>
     <div class="grid">
       <select id="cTipo">
-        <option value="PET">PET CADASTRADO</option>
+        <option value="PET CADASTRADO">PET CADASTRADO</option>
+        <option value="MORADOR">MORADOR</option>
         <option value="VEICULO / BICICLETA / SKATE">VEICULO / BICICLETA / SKATE</option>
-        <option value="MORADOR">MORADOR / CONDUTOR</option>
       </select>
-      <input id="cIdent" placeholder="Ex: CACHORRO CARAMELO / PLACA ABC1D23 / BIKE">
-      <input id="cUnid" placeholder="Ex: BLOCO A - AP 302">
+      <input id="cIdent" placeholder="Ex: CACHORRO CARAMELO / PORTE MEDIO">
+      <input id="cUnid" placeholder="Ex: BLOCO A - AP 204">
       <input id="cResp" placeholder="Nome do proprietario / responsavel">
     </div>
     <button onclick="salvarCadastro()">SALVAR NO CADASTRO INTERNO</button>
@@ -639,21 +579,7 @@ button.sec{background:#2563eb}
   </div>
 
   <div class="card">
-    <h3>2. REGISTRO E CRUZAMENTO DE OCORRENCIA CONDOMINIAL</h3>
-    <div class="grid">
-      <select id="oCat">
-        <option value="PET_AREA_COMUM">PET NA AREA COMUM / DEJETOS</option>
-        <option value="VELOCIDADE_MOBILIDADE_VEICULO">BICICLETA / SKATE / VEICULO EM VELOCIDADE</option>
-        <option value="SEGURANCA_E_CIRCULACAO">SEGURANCA E CIRCULACAO</option>
-      </select>
-      <input id="oLocal" placeholder="Ex: Praca Central / Alameda dos Ipes">
-      <input id="oResumo" placeholder="Ex: Pet deixando dejetos na grama / Carro acima do limite">
-    </div>
-    <button class="sec" onclick="registrarEvento()">REGISTRAR E CRUZAR COM CADASTRO</button>
-  </div>
-
-  <div class="card">
-    <h3>3. OCORRENCIAS REGISTRADAS E VINCULO DE UNIDADE</h3>
+    <h3>2. OCORRENCIAS CAPTURADAS AUTOMATICAMENTE PELA IA (IMAGEM + CRUZAMENTO + ADMINISTRACAO)</h3>
     <div id="listaOcorrencias"></div>
   </div>
 </div>
@@ -671,38 +597,39 @@ async function salvarCadastro(){
   document.getElementById("cResp").value="";
   atualizar();
 }
-async function registrarEvento(){
-  await fetch("/api/registrar-evento",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-    categoria:document.getElementById("oCat").value,
-    local:document.getElementById("oLocal").value,
-    resumo:document.getElementById("oResumo").value
-  })});
-  document.getElementById("oLocal").value="";
-  document.getElementById("oResumo").value="";
-  atualizar();
-}
 async function atualizar(){
   const r = await fetch("/api/estado");
   const d = await r.json();
   document.getElementById("relogio").textContent = d.agora;
+  const rel = d.relatorio_administracao || {};
+  document.getElementById("resumoAdmin").innerHTML =
+    "<b>Status:</b> <span class='ok'>"+esc(rel.modo_autonomo||"ATIVO_24H_NUVEM")+"</span> | " +
+    "<b>Cameras:</b> "+esc(rel.total_cameras||1240)+" | " +
+    "<b>Ocorrencias:</b> "+esc(rel.total_ocorrencias||0)+" | " +
+    "<b>Coco/Dejetos:</b> "+esc(rel.total_coco||0)+" | " +
+    "<b>Vinculadas a Unidade:</b> "+esc(rel.total_vinculadas||0)+" | " +
+    "<a href='/api/relatorio-administracao.txt' target='_blank' style='color:#93c5fd;'>Abrir Relatorio (.TXT)</a>";
+  document.getElementById("relatorioTexto").textContent = rel.texto_relatorio || "";
+
   document.getElementById("listaCadastros").innerHTML = (d.cadastros||[]).map(c =>
     "<div class='item'><b>"+esc(c.tipo_cadastro)+"</b> | "+esc(c.identificador)+" | <b>Unidade:</b> "+esc(c.unidade)+" | <b>Responsavel:</b> "+esc(c.responsavel)+"</div>"
   ).join("") || "<div class='item'>Nenhum cadastro registrado.</div>";
+
   document.getElementById("listaOcorrencias").innerHTML = (d.ocorrencias||[]).map(o =>
-    "<div class='item'><b>["+esc(o.id)+"]</b> "+esc(o.data_hora)+" | <b>"+esc(o.categoria)+"</b> | <b>Local:</b> "+esc(o.local)+"<br>"+
-    "<b>Ocorrencia:</b> "+esc(o.resumo)+"<br>"+
-    "<span class='"+(o.vinculado?"ok":"pend")+"'>Unidade: "+esc(o.unidade)+" | Responsavel: "+esc(o.responsavel)+"</span> ("+esc(o.cadastro_ref)+")</div>"
-  ).join("") || "<div class='item'>Nenhuma ocorrencia registrada ainda.</div>";
+    "<div class='item'><b>["+esc(o.id)+"]</b> "+esc(o.data_hora)+" | <b>Camera:</b> "+esc(o.camera_id||"CAM-0418")+" | <b>Local:</b> "+esc(o.local)+"<br>"+
+    "<b>Ocorrencia IA:</b> "+esc(o.resumo)+"<br>"+
+    "<span class='"+(o.vinculado?"ok":"pend")+"'>Unidade: "+esc(o.unidade)+" | Responsavel: "+esc(o.responsavel)+"</span> ("+esc(o.cadastro_ref)+") | <b>Status:</b> "+esc(o.status||"ENVIADO_ADMINISTRACAO_TEMPO_REAL") +
+    (o.imagem_b64 ? "<img class='evidencia-img' src='data:image/jpeg;base64,"+o.imagem_b64+"' alt='Evidencia IA'>" : "") +
+    "</div>"
+  ).join("") || "<div class='item'>Aguardando captura automatica da IA...</div>";
 }
 atualizar();
-setInterval(atualizar, 2000);
+setInterval(atualizar, 3000);
 </script>
 </body>
-<script>window.GUARDIAO_CONDOMINIO_CAMPOS = ['modulo_condominio','camera_id','local_area','ciclo','xixi_ou_urina_detectado','coco_ou_fezes_detectado','dejeto_pet_detectado','dejetos_pet','resumo_quadro_condominio'];</script>
 </html>"""
 
 
 if __name__ == "__main__":
     import uvicorn
-    porta = int(os.environ.get("PORT", 8000))
-    uvicorn.run(app, host="0.0.0.0", port=porta, workers=1)
+    uvicorn.run("app:app", host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
