@@ -518,7 +518,6 @@ async def on_startup():
     asyncio.create_task(loop_nuvem())
 
 
-@app.get("/api/estado")
 def enriquecer_ocorrencia_condominio_api(item: dict, ciclo: int = 1) -> dict:
     d = dict(item) if isinstance(item, dict) else {}
     detalhes = d.get("detalhes") if isinstance(d.get("detalhes"), dict) else {}
@@ -555,8 +554,8 @@ def enriquecer_ocorrencia_condominio_api(item: dict, ciclo: int = 1) -> dict:
     d["resumo_quadro_condominio"] = sintese
     return d
 
+@app.get("/api/estado")
 async def api_estado():
-    _ = enriquecer_ocorrencia_condominio_api({})
     return JSONResponse({
         "agora": agora_br().strftime("%d/%m/%Y — %H:%M:%S"),
         "ocorrencias": carregar_ocorrencias_db(),
