@@ -585,6 +585,11 @@ async def api_registrar_evento(req: Request):
         d.get("local") or "Area comum do condominio",
         d.get("resumo") or "Evento registrado para apuracao da administracao."
     )
+    if isinstance(oc, dict) and isinstance(d, dict):
+        for _k in ('camera_id', 'local_area', 'ciclo', 'resumo_tecnico', 'nivel_risco', 'dejeto_pet_detectado', 'xixi_ou_urina_detectado', 'coco_ou_fezes_detectado', 'dejetos_pet', 'resumo_quadro_condominio'):
+            if _k in d and d[_k] is not None:
+                oc[_k] = d[_k]
+        oc = enriquecer_ocorrencia_condominio_api(oc, ciclo=int(d.get('ciclo') or 1))
     _ = enriquecer_ocorrencia_condominio_api({})
     return JSONResponse({"ok": True, "ocorrencia": oc})
 
