@@ -121,9 +121,9 @@ def iniciar_db():
         qtd = conn.execute("SELECT COUNT(*) FROM cadastros_condominio").fetchone()[0]
         if qtd == 0:
             exemplos = [
-                ("PET", "CACHORRO CARAMELO / PORTE MEDIO", "BLOCO A - AP 204", "MARIANA SOUZA", "Pet registrado na portaria"),
+                ("PET", "CÃO BRANCO E MARROM / PORTE MÉDIO", "BLOCO A - AP 204", "MARIANA SOUZA", "Pet registrado na portaria"),
                 ("VEICULO / BICICLETA / SKATE", "BICICLETA / PATINETE / VEICULO", "BLOCO B - AP 102", "CARLOS HENRIQUE", "Cadastro de morador e vaga/acesso"),
-                ("MORADOR", "MORADOR CIRCULACAO", "BLOCO C - AP 501", "PATRICIA ALMEIDA", "Cadastro interno de condominio")
+                ("MORADOR", "MORADOR CIRCULACAO", "BLOCO C - AP 501", "PATRICIA ALMEIDA", "Cadastro interno de condomínio")
             ]
             conn.executemany(
                 "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?, ?, ?, ?, ?)",
@@ -400,16 +400,20 @@ async def ciclo_autonomo_nuvem():
         arq = imgs[STATE["indice"]]
         b64_real, det_luz = _inspecionar_b64(arq)
         cam_id = f"CAM-{((ciclo_num * 137) % TOTAL_CAMERAS_CONDOMINIO) + 1:04d}"
+        eh_coco = "coco" in arq.name.lower()
+        locais_pet = ["Área comum entre prédios", "Gramado do Bloco A", "Alameda central das torres", "Passeio próximo ao jardim"]
+        local_sel = locais_pet[STATE["indice"] % len(locais_pet)]
+        tipo_txt = "dejetos (cocô)" if eh_coco else "micção (xixi)"
         _montar_e_salvar_ocorrencia(
             categoria="PET_AREA_COMUM",
-            local="Area comum entre predios",
-            resumo=f"Deteccao visual automatica em {arq.name} (pet / dejetos na area comum entre predios).",
+            local=local_sel,
+            resumo=f"Detecção visual automática em {arq.name} (pet / {tipo_txt} em {local_sel.lower()}).",
             arquivo=arq.name,
             condicao_local=det_luz,
             camera_id=cam_id,
             nivel_risco="ALTO",
             dejeto_pet_detectado=True,
-            coco_ou_fezes_detectado=True,
+            coco_ou_fezes_detectado=eh_coco,
             imagem_b64=b64_real
         )
     else:
