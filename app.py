@@ -1,4 +1,4 @@
-ï»¿import base64
+import base64
 import json
 import os
 import re
@@ -44,7 +44,7 @@ CENARIOS_AUTONOMOS = [
         "nivel_risco": "ALTO",
         "cor_fundo": (22, 58, 36),
         "cor_destaque": (239, 68, 68),
-        "rotulo_alvo": "DETECCAO IA: PET + DEJETO (COCO) â€” AREA COMUM"
+        "rotulo_alvo": "DETECCAO IA: PET + DEJETO (COCO) — AREA COMUM"
     },
     {
         "camera_id": "CAM-0812",
@@ -57,7 +57,7 @@ CENARIOS_AUTONOMOS = [
         "nivel_risco": "MEDIO",
         "cor_fundo": (24, 46, 72),
         "cor_destaque": (245, 158, 11),
-        "rotulo_alvo": "DETECCAO IA: MONITORAMENTO PET â€” AREA COMUM"
+        "rotulo_alvo": "DETECCAO IA: MONITORAMENTO PET — AREA COMUM"
     },
     {
         "camera_id": "CAM-1095",
@@ -121,9 +121,9 @@ def iniciar_db():
         qtd = conn.execute("SELECT COUNT(*) FROM cadastros_condominio").fetchone()[0]
         if qtd == 0:
             exemplos = [
-                ("PET", "CÃƒO BRANCO E MARROM / PORTE MÃ‰DIO", "BLOCO A - AP 204", "MARIANA SOUZA", "Pet registrado na portaria"),
+                ("PET", "CÃO BRANCO E MARROM / PORTE MÉDIO", "BLOCO A - AP 204", "MARIANA SOUZA", "Pet registrado na portaria"),
                 ("VEICULO / BICICLETA / SKATE", "BICICLETA / PATINETE / VEICULO", "BLOCO B - AP 102", "CARLOS HENRIQUE", "Cadastro de morador e vaga/acesso"),
-                ("MORADOR", "MORADOR CIRCULACAO", "BLOCO C - AP 501", "PATRICIA ALMEIDA", "Cadastro interno de condomÃ­nio")
+                ("MORADOR", "MORADOR CIRCULACAO", "BLOCO C - AP 501", "PATRICIA ALMEIDA", "Cadastro interno de condomínio")
             ]
             conn.executemany(
                 "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?, ?, ?, ?, ?)",
@@ -210,7 +210,7 @@ def cruzar_com_cadastro(categoria: str, resumo: str):
             "vinculado": True,
             "unidade": melhor["unidade"],
             "responsavel": melhor["responsavel"],
-            "cadastro_ref": f"{melhor['tipo_cadastro']} â€” {melhor['identificador']}"
+            "cadastro_ref": f"{melhor['tipo_cadastro']} — {melhor['identificador']}"
         }
     return {
         "vinculado": False,
@@ -358,7 +358,7 @@ def gerar_relatorio_administracao() -> dict:
 
     linhas = [
         "=================================================================",
-        "RELATORIO EM TEMPO REAL â€” GUARDIAO CONDOMINIOS (ADMINISTRACAO)",
+        "RELATORIO EM TEMPO REAL — GUARDIAO CONDOMINIOS (ADMINISTRACAO)",
         f"Gerado em: {agora_br().strftime('%d/%m/%Y %H:%M:%S')} | Modo: AUTONOMO 24H NUVEM",
         f"Malha Monitorada: {TOTAL_CAMERAS_CONDOMINIO} cameras | Cadastros ativos: {len(cadastros)}",
         f"Ocorrencias registradas: {total_oc} | Dejetos (Coco): {total_coco} | Vinculadas a unidade: {total_vinculadas}",
@@ -401,13 +401,13 @@ async def ciclo_autonomo_nuvem():
         b64_real, det_luz = _inspecionar_b64(arq)
         cam_id = f"CAM-{((ciclo_num * 137) % TOTAL_CAMERAS_CONDOMINIO) + 1:04d}"
         eh_coco = "coco" in arq.name.lower()
-        locais_pet = ["Ãrea comum entre prÃ©dios", "Gramado do Bloco A", "Alameda central das torres", "Passeio prÃ³ximo ao jardim"]
+        locais_pet = ["Área comum entre prédios", "Gramado do Bloco A", "Alameda central das torres", "Passeio próximo ao jardim"]
         local_sel = locais_pet[STATE["indice"] % len(locais_pet)]
-        tipo_txt = "dejetos (cocÃ´)" if eh_coco else "micÃ§Ã£o (xixi)"
+        tipo_txt = "dejetos (cocô)" if eh_coco else "micção (xixi)"
         _montar_e_salvar_ocorrencia(
             categoria="PET_AREA_COMUM",
             local=local_sel,
-            resumo=f"DetecÃ§Ã£o visual automÃ¡tica em {arq.name} (pet / {tipo_txt} em {local_sel.lower()}).",
+            resumo=f"Detecção visual automática em {arq.name} (pet / {tipo_txt} em {local_sel.lower()}).",
             arquivo=arq.name,
             condicao_local=det_luz,
             camera_id=cam_id,
@@ -433,7 +433,7 @@ async def ciclo_autonomo_nuvem():
             local=cen["local"],
             resumo=cen["resumo"],
             arquivo=f"FRAME_AUTONOMO_{cen['camera_id']}_C{ciclo_num}.jpg",
-            condicao_local=f"Ciclo autonomo #{ciclo_num} â€” {TOTAL_CAMERAS_CONDOMINIO} cameras ativas",
+            condicao_local=f"Ciclo autonomo #{ciclo_num} — {TOTAL_CAMERAS_CONDOMINIO} cameras ativas",
             camera_id=cen["camera_id"],
             nivel_risco=cen["nivel_risco"],
             dejeto_pet_detectado=cen["dejeto_pet_detectado"],
@@ -485,7 +485,7 @@ def enriquecer_ocorrencia_condominio_api(item: dict, ciclo: int = 1) -> dict:
 @app.get("/api/estado")
 async def api_estado():
     return JSONResponse({
-        "agora": agora_br().strftime("%d/%m/%Y â€” %H:%M:%S"),
+        "agora": agora_br().strftime("%d/%m/%Y — %H:%M:%S"),
         "modo_autonomo": "ATIVO_24H_NUVEM",
         "total_cameras": TOTAL_CAMERAS_CONDOMINIO,
         "ciclos_executados": STATE["ciclos_executados"],
@@ -537,7 +537,7 @@ async def home():
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GUARDIAO CONDOMINIOS â€” AUTONOMO 24H NUVEM</title>
+<title>GUARDIAO CONDOMINIOS — AUTONOMO 24H NUVEM</title>
 <style>
 body{margin:0;background:#090d16;color:#e6eef8;font-family:Segoe UI,sans-serif}
 header{background:#0d2545;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #16a34a;flex-wrap:wrap;gap:8px}
@@ -556,7 +556,7 @@ button{background:#16a34a;color:#fff;border:none;border-radius:6px;padding:8px 1
 </head>
 <body>
 <header>
-  <div><b>GUARDIAO CONDOMINIOS</b> â€” AUTONOMO 24H NUVEM <span class="badge">1.240 CAMERAS ATIVAS</span></div>
+  <div><b>GUARDIAO CONDOMINIOS</b> — AUTONOMO 24H NUVEM <span class="badge">1.240 CAMERAS ATIVAS</span></div>
   <div id="relogio">--/--/---- --:--:--</div>
 </header>
 <div class="wrap">
@@ -634,7 +634,20 @@ setInterval(atualizar, 3000);
 </html>"""
 
 
+
+import threading, time, urllib.request
+def _keepalive():
+    url = os.environ.get('KEEPALIVE_URL', 'https://guardiao-condominios-nuvem-1.onrender.com/api/estado').strip()
+    while True:
+        time.sleep(240)
+        if url:
+            try:
+                urllib.request.urlopen(url, timeout=15).read()
+            except Exception:
+                pass
+threading.Thread(target=_keepalive, daemon=True).start()
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app:app", host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
+
 
