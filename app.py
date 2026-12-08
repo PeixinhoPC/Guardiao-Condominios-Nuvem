@@ -809,6 +809,9 @@ setInterval(atualizar, 3000);
 
 
 @app.get("/api/estado")
+async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
+    return None
+
 async def api_estado():
     await ciclo_autonomo_nuvem(forcar_agora=False)
     ocorrencias = carregar_ocorrencias_db()
