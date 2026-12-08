@@ -818,6 +818,28 @@ setInterval(atualizar, 3000);
 async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     return None
 
+import asyncio
+_LOOP_TASK = None
+
+async def _loop_autonomo_2min():
+    await asyncio.sleep(2)
+    while True:
+        try:
+            await ciclo_autonomo_nuvem(forcar_agora=True)
+        except Exception:
+            pass
+        await asyncio.sleep(INTERVALO_SEG if "INTERVALO_SEG" in globals() else 120)
+
+@app.on_event("startup")
+async def _iniciar_loop_autonomo():
+    global _LOOP_TASK
+    try:
+        await ciclo_autonomo_nuvem(forcar_agora=True)
+    except Exception:
+        pass
+    if _LOOP_TASK is None or _LOOP_TASK.done():
+        _LOOP_TASK = asyncio.create_task(_loop_autonomo_2min())
+
 @app.get("/api/estado")
 async def api_estado():
     try:
