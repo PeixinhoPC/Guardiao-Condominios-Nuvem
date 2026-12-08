@@ -809,6 +809,13 @@ setInterval(atualizar, 3000);
 
 
 @app.get("/api/estado")
+STATE = {
+    "ciclo_num": 0,
+    "ultima_ciclo": 0.0,
+    "intervalo_seg": 120,
+    "ultimo_arquivo": "",
+}
+
 async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     return None
 
