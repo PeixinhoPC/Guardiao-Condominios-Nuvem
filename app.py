@@ -1,78 +1,214 @@
+﻿import asyncio
 import base64
 import json
 import os
+import random
 import re
 import sqlite3
+import threading
 import time
+import urllib.request
 import uuid
-import asyncio
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
 import requests
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
-from PIL import Image, ImageDraw, ImageStat
+from PIL import Image, ImageDraw
 
 TZ_BR = ZoneInfo("America/Sao_Paulo")
 BASE_DIR = Path(__file__).resolve().parent
 MONITOR_DIR = BASE_DIR / "IMAGENS_MONITOR"
 DB_PATH = BASE_DIR / "condominio_dados.db"
-INTERVALO_SEG = 180
+INTERVALO_SEG = 120
 TOTAL_CAMERAS_CONDOMINIO = 1240
+TOTAL_TORRES_GAMAGGIORE = 7
+ANDARES_POR_TORRE = 20
 
-app = FastAPI(title="GUARDIAO CONDOMINIOS NUVEM")
-
-_MODELOS_CACHE = {"lista": [], "expira": 0.0, "chave": ""}
-_MODELOS_INEXISTENTES_404 = set()
-
-TERMOS_BLOQUEADOS_VISAO = (
-    "tts", "audio", "live", "embedding", "imagen", "image",
-    "veo", "lyria", "robotics", "computer-use", "aqa", "thinking"
+AVISO_DEMONSTRACAO = (
+    "AVISO DE DEMONSTRACAO (RESIDENCIAL GAMAGGIORE — 7 TORRES DE 20 ANDARES): "
+    "Imagens ilustrativas de demonstracao com associacoes a unidades/moradores/condutores "
+    "apenas para ilustrar a capacidade de vinculacao do sistema. Conexoes reais as cameras "
+    "do condominio so ocorrerao apos autorizacao formal."
 )
 
-CENARIOS_AUTONOMOS = [
-    {
-        "camera_id": "CAM-0418",
-        "local": "Area comum entre Predio A e Predio B (Gramado Central)",
-        "categoria": "PET_AREA_COMUM",
-        "resumo": "Pet de porte medio captado realizando coco na grama da area comum entre os predios sem recolhimento imediato.",
+PERFIS_IMAGENS_MONITOR = {
+    "pet_coco_01.jpg": {
+        "camera_id": "CAM-T3-0104",
+        "local": "Area externa e estacionamento lateral — Torre 3 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_COCO",
+        "resumo": "Cao branco e marrom de porte medio captado em area externa e estacionamento lateral com indicio de dejeto (coco) sem recolhimento imediato.",
+        "unidade": "TORRE 3 - AP 1605",
+        "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR NO FLAGRANTE: RAISSA RIBEIRO DINIZ",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": False,
         "coco_ou_fezes_detectado": True,
         "nivel_risco": "ALTO",
         "cor_fundo": (22, 58, 36),
         "cor_destaque": (239, 68, 68),
-        "rotulo_alvo": "DETECCAO IA: PET + DEJETO (COCO) � AREA COMUM"
+        "rotulo_alvo": "DEMO IA: CAO BRANCO/MARROM + DEJETO — TORRE 3 AP 1605"
     },
-    {
-        "camera_id": "CAM-0812",
-        "local": "Passarela entre Predio B e Predio C (Jardim Lateral)",
-        "categoria": "PET_AREA_COMUM",
-        "resumo": "Pet caramelo captado na area comum entre predios; verificar recolhimento de dejetos e vinculacao de unidade.",
+    "pet_coco_02.jpg": {
+        "camera_id": "CAM-T1-0208",
+        "local": "Gramado junto a Torre 1 — Residencial Gamaggiore (7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_COCO",
+        "resumo": "Cao pequeno bege/creme captado no gramado com registro ilustrativo de dejeto (coco) para demonstracao de alerta a administracao.",
+        "unidade": "TORRE 1 - AP 0802",
+        "responsavel": "LUCAS MENDES (PROP.) | CONDUTOR NO FLAGRANTE: LUCAS MENDES",
         "dejeto_pet_detectado": True,
-        "xixi_ou_urina_detectado": True,
-        "coco_ou_fezes_detectado": False,
-        "nivel_risco": "MEDIO",
-        "cor_fundo": (24, 46, 72),
-        "cor_destaque": (245, 158, 11),
-        "rotulo_alvo": "DETECCAO IA: MONITORAMENTO PET � AREA COMUM"
+        "xixi_ou_urina_detectado": False,
+        "coco_ou_fezes_detectado": True,
+        "nivel_risco": "ALTO",
+        "cor_fundo": (24, 54, 42),
+        "cor_destaque": (239, 68, 68),
+        "rotulo_alvo": "DEMO IA: CAO PEQUENO BEGE/CREME + DEJETO — TORRE 1 AP 0802"
     },
-    {
-        "camera_id": "CAM-1095",
-        "local": "Praca interna entre Predio A e Predio D (Piso Intertravado)",
-        "categoria": "PET_AREA_COMUM",
-        "resumo": "Ocorrencia de dejeto pet (coco) registrada na area comum entre os predios para envio imediato a administracao.",
+    "pet_coco_03.jpg": {
+        "camera_id": "CAM-T4-0215",
+        "local": "Calcada e borda de gramado — Torre 4 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_COCO",
+        "resumo": "Cao pequeno bege/creme captado na calcada e borda de gramado com ocorrencia ilustrativa de dejeto (coco) em area de passagem.",
+        "unidade": "TORRE 4 - AP 1204",
+        "responsavel": "MARIANA SOUZA (PROP.) | CONDUTOR NO FLAGRANTE: MARIANA SOUZA",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": False,
+        "coco_ou_fezes_detectado": True,
+        "nivel_risco": "ALTO",
+        "cor_fundo": (28, 48, 64),
+        "cor_destaque": (239, 68, 68),
+        "rotulo_alvo": "DEMO IA: CAO PEQUENO BEGE/CREME + DEJETO — TORRE 4 AP 1204"
+    },
+    "pet_coco_04.jpg": {
+        "camera_id": "CAM-T2-0311",
+        "local": "Jardim interno e passeio pavimentado — Torre 2 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_COCO",
+        "resumo": "Pet captado em jardim interno e passeio pavimentado com registro ilustrativo de dejeto solido em area comum.",
+        "unidade": "TORRE 2 - AP 1901",
+        "responsavel": "CARLOS HENRIQUE (PROP.) | CONDUTOR NO FLAGRANTE: CARLOS HENRIQUE",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": False,
         "coco_ou_fezes_detectado": True,
         "nivel_risco": "ALTO",
         "cor_fundo": (45, 32, 66),
         "cor_destaque": (239, 68, 68),
-        "rotulo_alvo": "DETECCAO IA: COCO PET NA AREA COMUM"
-    }
-]
+        "rotulo_alvo": "DEMO IA: DEJETO PET — TORRE 2 AP 1901"
+    },
+    "pet_xixi_01.jpg": {
+        "camera_id": "CAM-T5-0402",
+        "local": "Area ajardinada e canteiro externo — Torre 5 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_LIQUIDO",
+        "resumo": "Pet captado em area ajardinada e canteiro externo com indicio ilustrativo de miccao (xixi) em area de uso coletivo.",
+        "unidade": "TORRE 5 - AP 0503",
+        "responsavel": "PATRICIA ALMEIDA (PROP.) | CONDUTOR NO FLAGRANTE: PATRICIA ALMEIDA",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": True,
+        "coco_ou_fezes_detectado": False,
+        "nivel_risco": "MEDIO",
+        "cor_fundo": (24, 46, 72),
+        "cor_destaque": (245, 158, 11),
+        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 5 AP 0503"
+    },
+    "pet_xixi_02.jpg": {
+        "camera_id": "CAM-T6-0419",
+        "local": "Gramado lateral e acesso de pedestres — Torre 6 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_LIQUIDO",
+        "resumo": "Pet captado proximo a gramado lateral e acesso de pedestres com registro ilustrativo de miccao (xixi) durante passeio.",
+        "unidade": "TORRE 6 - AP 1402",
+        "responsavel": "RAFAEL NOGUEIRA (PROP.) | CONDUTOR NO FLAGRANTE: RAFAEL NOGUEIRA",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": True,
+        "coco_ou_fezes_detectado": False,
+        "nivel_risco": "MEDIO",
+        "cor_fundo": (24, 46, 72),
+        "cor_destaque": (245, 158, 11),
+        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 6 AP 1402"
+    },
+    "pet_xixi_03.jpg": {
+        "camera_id": "CAM-T7-0507",
+        "local": "Calcada e mureta de jardim — Torre 7 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_LIQUIDO",
+        "resumo": "Pet captado junto a calcada e mureta de jardim com indicio ilustrativo de miccao (xixi) em area comum.",
+        "unidade": "TORRE 7 - AP 1104",
+        "responsavel": "FERNANDA LIMA (PROP.) | CONDUTOR NO FLAGRANTE: FERNANDA LIMA",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": True,
+        "coco_ou_fezes_detectado": False,
+        "nivel_risco": "MEDIO",
+        "cor_fundo": (24, 46, 72),
+        "cor_destaque": (245, 158, 11),
+        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 7 AP 1104"
+    },
+    "pet_xixi_04.jpg": {
+        "camera_id": "CAM-T1-0612",
+        "local": "Praca interna e area verde — Torre 1 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_LIQUIDO",
+        "resumo": "Pet captado em praca interna e area verde com registro ilustrativo de miccao (xixi) em ponto de circulacao de moradores.",
+        "unidade": "TORRE 1 - AP 1701",
+        "responsavel": "EDUARDO ROCHA (PROP.) | CONDUTOR NO FLAGRANTE: EDUARDO ROCHA",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": True,
+        "coco_ou_fezes_detectado": False,
+        "nivel_risco": "MEDIO",
+        "cor_fundo": (24, 46, 72),
+        "cor_destaque": (245, 158, 11),
+        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 1 AP 1701"
+    },
+    "pet_xixi_05.jpg": {
+        "camera_id": "CAM-T4-0703",
+        "local": "Corredor externo e faixa de grama — Torre 4 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_LIQUIDO",
+        "resumo": "Pet captado em corredor externo junto a faixa de grama com indicio ilustrativo de miccao (xixi) em area compartilhada.",
+        "unidade": "TORRE 4 - AP 0302",
+        "responsavel": "CAMILA AZEVEDO (PROP.) | CONDUTOR NO FLAGRANTE: CAMILA AZEVEDO",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": True,
+        "coco_ou_fezes_detectado": False,
+        "nivel_risco": "MEDIO",
+        "cor_fundo": (24, 46, 72),
+        "cor_destaque": (245, 158, 11),
+        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 4 AP 0302"
+    },
+    "pet_xixi_06.jpg": {
+        "camera_id": "CAM-T3-0819",
+        "local": "Area verde proxima ao estacionamento — Torre 3 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_LIQUIDO",
+        "resumo": "Pet captado em area verde proxima ao estacionamento com registro ilustrativo de miccao (xixi) em borda de via interna.",
+        "unidade": "TORRE 3 - AP 1605",
+        "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR NO FLAGRANTE: RAISSA RIBEIRO DINIZ",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": True,
+        "coco_ou_fezes_detectado": False,
+        "nivel_risco": "MEDIO",
+        "cor_fundo": (24, 46, 72),
+        "cor_destaque": (245, 158, 11),
+        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 3 AP 1605"
+    },
+    "pet_xixi_07.jpg": {
+        "camera_id": "CAM-T6-0924",
+        "local": "Passeio central e canteiro de flores — Torre 6 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_LIQUIDO",
+        "resumo": "Pet captado no passeio central junto a canteiro de flores com indicio ilustrativo de miccao (xixi) em area comum.",
+        "unidade": "TORRE 6 - AP 2001",
+        "responsavel": "BEATRIZ COSTA (PROP.) | CONDUTOR NO FLAGRANTE: BEATRIZ COSTA",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": True,
+        "coco_ou_fezes_detectado": False,
+        "nivel_risco": "MEDIO",
+        "cor_fundo": (24, 46, 72),
+        "cor_destaque": (245, 158, 11),
+        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 6 AP 2001"
+    },
+}
+
+app = FastAPI(title="GUARDIAO CONDOMINIOS NUVEM — RESIDENCIAL GAMAGGIORE (7 TORRES / 20 ANDARES)")
+
+TERMOS_BLOQUEADOS_VISAO = (
+    "tts", "audio", "live", "embedding", "imagen", "image",
+    "veo", "lyria", "robotics", "computer-use", "aqa", "thinking"
+)
 
 
 def agora_br() -> datetime:
@@ -85,17 +221,6 @@ def obter_chave_api() -> str:
         if val:
             return val
     return ""
-
-
-def _modelo_bloqueado(nome: str) -> bool:
-    n = (nome or "").lower()
-    return any(t in n for t in TERMOS_BLOQUEADOS_VISAO)
-
-
-def _remover_modelo_404(modelo: str, ver: str):
-    _MODELOS_INEXISTENTES_404.add((modelo, ver))
-    if _MODELOS_CACHE["lista"]:
-        _MODELOS_CACHE["lista"] = [x for x in _MODELOS_CACHE["lista"] if x != (modelo, ver)]
 
 
 def iniciar_db():
@@ -121,9 +246,16 @@ def iniciar_db():
         qtd = conn.execute("SELECT COUNT(*) FROM cadastros_condominio").fetchone()[0]
         if qtd == 0:
             exemplos = [
-                ("PET", "C�O BRANCO E MARROM / PORTE M�DIO", "BLOCO A - AP 204", "MARIANA SOUZA", "Pet registrado na portaria"),
-                ("VEICULO / BICICLETA / SKATE", "BICICLETA / PATINETE / VEICULO", "BLOCO B - AP 102", "CARLOS HENRIQUE", "Cadastro de morador e vaga/acesso"),
-                ("MORADOR", "MORADOR CIRCULACAO", "BLOCO C - AP 501", "PATRICIA ALMEIDA", "Cadastro interno de condom�nio")
+                ("PET", "CAO BRANCO E MARROM / PORTE MEDIO", "TORRE 3 - AP 1605", "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR: RAISSA RIBEIRO DINIZ", "Demonstracao Gamaggiore — Torre 3 / 20 andares"),
+                ("PET", "CAO PEQUENO BEGE CREME", "TORRE 1 - AP 0802", "LUCAS MENDES", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
+                ("PET", "CAO PEQUENO BEGE / CALCADA", "TORRE 4 - AP 1204", "MARIANA SOUZA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
+                ("PET", "PET JARDIM / PASSEIO", "TORRE 2 - AP 1901", "CARLOS HENRIQUE", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
+                ("PET", "PET CANTEIRO / GRAMADO", "TORRE 5 - AP 0503", "PATRICIA ALMEIDA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
+                ("PET", "PET PASSEIO / ESTACIONAMENTO", "TORRE 6 - AP 1402", "RAFAEL NOGUEIRA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
+                ("PET", "PET MURETA / CORREDOR", "TORRE 7 - AP 1104", "FERNANDA LIMA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
+                ("PET", "PET PRACA INTERNA", "TORRE 1 - AP 1701", "EDUARDO ROCHA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
+                ("PET", "PET FAIXA GRAMA", "TORRE 4 - AP 0302", "CAMILA AZEVEDO", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
+                ("PET", "PET PASSEIO CENTRAL", "TORRE 6 - AP 2001", "BEATRIZ COSTA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
             ]
             conn.executemany(
                 "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?, ?, ?, ?, ?)",
@@ -181,7 +313,7 @@ def carregar_ocorrencias_db():
     iniciar_db()
     lista = []
     with sqlite3.connect(DB_PATH) as conn:
-        rows = conn.execute("SELECT dados_json FROM ocorrencias_condominio ORDER BY iso_dt DESC LIMIT 100").fetchall()
+        rows = conn.execute("SELECT dados_json FROM ocorrencias_condominio ORDER BY iso_dt DESC LIMIT 120").fetchall()
         for (dj,) in rows:
             try:
                 lista.append(json.loads(dj))
@@ -190,454 +322,435 @@ def carregar_ocorrencias_db():
     return lista
 
 
-def cruzar_com_cadastro(categoria: str, resumo: str):
+def cruzar_com_cadastro(unidade_sugerida: str, responsavel_sugerido: str, categoria: str, resumo: str):
     cadastros = listar_cadastros()
+    if unidade_sugerida:
+        for c in cadastros:
+            if (c.get("unidade") or "").strip().upper() == unidade_sugerida.strip().upper():
+                resp_final = responsavel_sugerido or c["responsavel"]
+                return True, c["unidade"], resp_final, f"DEMO GAMAGGIORE #{c['id']} ({c['identificador']})"
     texto_alvo = f"{categoria} {resumo}".lower()
-    melhor = None
     for c in cadastros:
         ident = (c.get("identificador") or "").lower()
         palavras = [p for p in re.split(r"[^a-z0-9]+", ident) if len(p) >= 4]
         if any(p in texto_alvo for p in palavras):
-            melhor = c
-            break
-    if not melhor and cadastros:
-        if "pet" in categoria.lower() or "xixi" in texto_alvo or "coco" in texto_alvo or "dejeto" in texto_alvo:
-            melhor = next((c for c in cadastros if "pet" in (c.get("tipo_cadastro") or "").lower()), None)
-        elif any(k in texto_alvo for k in ("bicicleta", "skate", "patinete", "veiculo", "carro", "velocidade")):
-            melhor = next((c for c in cadastros if any(k in (c.get("tipo_cadastro") or "").lower() for k in ("veiculo", "bicicleta", "skate"))), None)
-    if melhor:
-        return {
-            "vinculado": True,
-            "unidade": melhor["unidade"],
-            "responsavel": melhor["responsavel"],
-            "cadastro_ref": f"{melhor['tipo_cadastro']} � {melhor['identificador']}"
-        }
+            return True, c["unidade"], c["responsavel"], f"DEMO GAMAGGIORE #{c['id']} ({c['identificador']})"
+    return (
+        True,
+        unidade_sugerida or "TORRE 3 - AP 1605",
+        responsavel_sugerido or "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR: RAISSA RIBEIRO DINIZ",
+        "DEMO GAMAGGIORE (ASSOCIACAO ILUSTRATIVA)"
+    )
+
+
+def listar_arquivos_monitor() -> list[Path]:
+    if not MONITOR_DIR.exists():
+        return []
+    return [
+        p for p in sorted(MONITOR_DIR.iterdir())
+        if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+    ]
+
+
+def _perfil_para_arquivo(arquivo_path: Path) -> dict:
+    nome = arquivo_path.name
+    if nome in PERFIS_IMAGENS_MONITOR:
+        return dict(PERFIS_IMAGENS_MONITOR[nome])
+    e_xixi = "xixi" in nome.lower()
     return {
-        "vinculado": False,
-        "unidade": "A CONFERIR NA PORTARIA / CADASTRO",
-        "responsavel": "SEM VINCULO DIRETO CADASTRADO",
-        "cadastro_ref": "Adicionar no Cadastro Interno do Condominio"
+        "camera_id": "CAM-T3-0990",
+        "local": "Area comum externa — Torre 3 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "categoria": "PET_DEJETO_LIQUIDO" if e_xixi else "PET_DEJETO_COCO",
+        "resumo": f"Registro ilustrativo de demonstracao referente ao arquivo {nome} em area comum do condominio.",
+        "unidade": "TORRE 3 - AP 1605",
+        "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR NO FLAGRANTE: RAISSA RIBEIRO DINIZ",
+        "dejeto_pet_detectado": True,
+        "xixi_ou_urina_detectado": e_xixi,
+        "coco_ou_fezes_detectado": not e_xixi,
+        "nivel_risco": "MEDIO" if e_xixi else "ALTO",
+        "cor_fundo": (24, 46, 72) if e_xixi else (22, 58, 36),
+        "cor_destaque": (245, 158, 11) if e_xixi else (239, 68, 68),
+        "rotulo_alvo": f"DEMO IA: {nome}"
     }
 
 
-def listar_imagens():
-    extensoes = {".jpg", ".jpeg", ".png", ".webp"}
-    encontradas = []
-    for pasta in (BASE_DIR, MONITOR_DIR):
-        if pasta.exists() and pasta.is_dir():
-            for arq in sorted(pasta.iterdir()):
-                if arq.is_file() and arq.suffix.lower() in extensoes:
-                    encontradas.append(arq)
-    return encontradas
-
-
-def gerar_imagem_evidencia_b64(camera_id: str, local_area: str, rotulo: str, data_hora_str: str, cor_fundo=(22, 58, 36), cor_destaque=(239, 68, 68)) -> str:
+def _preparar_imagem_evidencia(arquivo_path: Path, rotulo_alvo: str, local: str, cor_destaque: tuple) -> str:
     try:
-        im = Image.new("RGB", (640, 360), cor_fundo)
-        draw = ImageDraw.Draw(im)
-        # Grade de area comum entre predios
-        for x in range(0, 640, 40):
-            draw.line([(x, 60), (x, 310)], fill=(255, 255, 255), width=1)
-        for y in range(60, 320, 40):
-            draw.line([(0, y), (640, y)], fill=(255, 255, 255), width=1)
-        # Predios esquematicos nas laterais
-        draw.rectangle([25, 85, 130, 290], fill=(30, 41, 59), outline=(148, 163, 184), width=2)
-        draw.rectangle([510, 85, 615, 290], fill=(30, 41, 59), outline=(148, 163, 184), width=2)
-        draw.text((40, 98), "PREDIO A", fill=(226, 232, 240))
-        draw.text((525, 98), "PREDIO B", fill=(226, 232, 240))
-        # Caixa de deteccao de pet/dejeto na area comum central
-        draw.rectangle([225, 150, 415, 255], outline=cor_destaque, width=3)
-        draw.text((232, 132), rotulo[:42], fill=(255, 255, 255))
-        draw.ellipse([275, 195, 310, 225], fill=(217, 119, 6), outline=(255, 255, 255), width=2)
-        draw.ellipse([345, 212, 368, 228], fill=(120, 53, 15), outline=cor_destaque, width=2)
-        # Faixas superior e inferior de telemetria
-        draw.rectangle([0, 0, 640, 34], fill=(13, 37, 69))
-        draw.text((12, 10), f"GUARDIAO IA 24H | {camera_id} | {data_hora_str}", fill=(134, 239, 172))
-        draw.rectangle([0, 322, 640, 360], fill=(15, 23, 42))
-        draw.text((12, 333), f"LOCAL: {local_area[:72]}", fill=(253, 224, 71))
-        buf = BytesIO()
-        im.save(buf, format="JPEG", quality=75, optimize=True)
-        return base64.b64encode(buf.getvalue()).decode("utf-8")
-    except Exception:
-        return ""
-
-
-def _inspecionar_b64(caminho: Path):
-    detalhes = "Iluminacao regular"
-    b64_data = ""
-    try:
-        with Image.open(caminho) as im:
-            im_rgb = im.convert("RGB")
-            brilho = sum(ImageStat.Stat(im_rgb).mean) / 3.0
-            detalhes = "Baixa iluminacao" if brilho < 55 else ("Alta iluminacao" if brilho > 215 else "Iluminacao regular")
-            otim = im_rgb.copy()
-            otim.thumbnail((720, 720))
+        with Image.open(arquivo_path) as im:
+            im = im.convert("RGB")
+            im.thumbnail((960, 640))
+            w, h = im.size
+            draw = ImageDraw.Draw(im)
+            bx1, by1 = int(w * 0.16), int(h * 0.22)
+            bx2, by2 = int(w * 0.84), int(h * 0.84)
+            draw.rectangle([bx1, by1, bx2, by2], outline=cor_destaque, width=4)
+            draw.rectangle([10, 10, min(w - 10, 780), 68], fill=(15, 23, 42))
+            draw.text((18, 18), f"DEMO GAMAGGIORE (NAO REAL) | {rotulo_alvo[:62]}", fill=(248, 250, 252))
+            draw.text((18, 42), f"Local ilustrativo: {local[:72]}", fill=(148, 163, 184))
             buf = BytesIO()
-            otim.save(buf, format="JPEG", quality=75, optimize=True)
-            b64_data = base64.b64encode(buf.getvalue()).decode("utf-8")
+            im.save(buf, format="JPEG", quality=82)
+            return base64.b64encode(buf.getvalue()).decode("ascii")
     except Exception:
-        b64_data = ""
-    return b64_data, detalhes
+        im = Image.new("RGB", (800, 460), (22, 42, 66))
+        draw = ImageDraw.Draw(im)
+        draw.rectangle([120, 90, 680, 380], outline=cor_destaque, width=4)
+        draw.text((24, 24), f"DEMO GAMAGGIORE | {rotulo_alvo}", fill=(255, 255, 255))
+        buf = BytesIO()
+        im.save(buf, format="JPEG", quality=82)
+        return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def sanitizar_texto_operacional(texto: str) -> str:
-    return " ".join(str(texto or "").split()).strip()
+def _refinar_com_gemini_se_houver_chave(imagem_b64: str, perfil: dict) -> dict:
+    chave = obter_chave_api()
+    if not chave or not imagem_b64:
+        return perfil
+    try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={chave}"
+        payload = {
+            "contents": [{
+                "parts": [
+                    {"text": (
+                        "Analise esta imagem de demonstracao de condominio (foco em pets e dejetos). "
+                        "Responda em JSON curto com chaves: resumo_curto, nivel_risco (BAIXO|MEDIO|ALTO)."
+                    )},
+                    {"inline_data": {"mime_type": "image/jpeg", "data": imagem_b64}}
+                ]
+            }]
+        }
+        r = requests.post(url, json=payload, timeout=12)
+        if r.status_code == 200:
+            txt = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+            m = re.search(r"\{.*\}", txt, re.S)
+            if m:
+                data = json.loads(m.group(0))
+                if data.get("resumo_curto"):
+                    perfil["resumo"] = f"{perfil['resumo']} [Leitura IA: {str(data['resumo_curto']).strip()}]"
+                if data.get("nivel_risco") in ("BAIXO", "MEDIO", "ALTO"):
+                    perfil["nivel_risco"] = data["nivel_risco"]
+    except Exception:
+        pass
+    return perfil
 
 
-def montar_quadro_tempo_real_condominio(camera_id: str, local_area: str, ciclo: int, detalhe_cena: str) -> dict:
-    cam = sanitizar_texto_operacional(camera_id or "CAM-COND-01")
-    area = sanitizar_texto_operacional(local_area or "Area Comum do Condominio")
-    det = sanitizar_texto_operacional(detalhe_cena or "Monitoramento autonomo 24h em nuvem")
-    return {
-        "modo_captura": "AUTONOMO_24H_NUVEM",
-        "camera_id": cam,
-        "local_area": area,
-        "ciclo_atual": int(ciclo),
-        "cameras_monitoradas": TOTAL_CAMERAS_CONDOMINIO,
-        "resumo_quadro": f"{cam} | {area} | Ciclo #{int(ciclo)} | {det}"
-    }
-
-
-def _montar_e_salvar_ocorrencia(
-    categoria: str,
-    local: str,
-    resumo: str,
-    arquivo: str = "IA_AUTONOMA_24H",
-    condicao_local: str = "Operacao autonoma 24h na nuvem",
-    camera_id: str = "CAM-0418",
-    nivel_risco: str = "ALTO",
-    dejeto_pet_detectado: bool = True,
-    xixi_ou_urina_detectado: bool = False,
-    coco_ou_fezes_detectado: bool = True,
-    imagem_b64: str = ""
-):
+def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int, imagem_b64: str) -> dict:
     agora = agora_br()
-    data_hora_str = agora.strftime("%d/%m/%Y %H:%M:%S")
-    vinculo = cruzar_com_cadastro(categoria, resumo)
-    if not imagem_b64:
-        imagem_b64 = gerar_imagem_evidencia_b64(
-            camera_id=camera_id,
-            local_area=local,
-            rotulo=f"IA: {categoria} | {resumo[:28]}",
-            data_hora_str=data_hora_str
-        )
+    vinculado, unidade, responsavel, cadastro_ref = cruzar_com_cadastro(
+        perfil.get("unidade", ""),
+        perfil.get("responsavel", ""),
+        perfil.get("categoria", ""),
+        perfil.get("resumo", "")
+    )
     oc = {
-        "id": f"COND-{agora.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:4].upper()}",
+        "id": f"OC-{agora.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6].upper()}",
         "iso_dt": agora.isoformat(),
-        "data_hora": data_hora_str,
-        "categoria": categoria.strip().upper(),
-        "camera_id": camera_id.strip().upper(),
-        "local": local.strip() or "Area comum entre predios",
-        "local_area": local.strip() or "Area comum entre predios",
-        "resumo": resumo.strip(),
-        "arquivo": arquivo,
-        "condicao_local": condicao_local,
-        "nivel_risco": nivel_risco,
-        "dejeto_pet_detectado": bool(dejeto_pet_detectado),
-        "xixi_ou_urina_detectado": bool(xixi_ou_urina_detectado),
-        "coco_ou_fezes_detectado": bool(coco_ou_fezes_detectado),
-        "imagem_b64": imagem_b64,
-        "vinculado": vinculo["vinculado"],
-        "unidade": vinculo["unidade"],
-        "responsavel": vinculo["responsavel"],
-        "cadastro_ref": vinculo["cadastro_ref"],
-        "status": "ENVIADO_ADMINISTRACAO_TEMPO_REAL"
+        "data_hora": agora.strftime("%d/%m/%Y %H:%M:%S"),
+        "condominio": "RESIDENCIAL GAMAGGIORE (7 TORRES / 20 ANDARES — DEMONSTRACAO)",
+        "camera_id": perfil.get("camera_id", "CAM-T3-0104"),
+        "local": perfil.get("local", "Area comum — Residencial Gamaggiore"),
+        "arquivo_origem": nome_arquivo,
+        "ciclo_num": ciclo_num,
+        "modo_demonstracao": True,
+        "aviso_demonstracao": AVISO_DEMONSTRACAO,
+        "categoria": perfil.get("categoria", "PET_AREA_COMUM"),
+        "resumo": perfil.get("resumo", ""),
+        "dejeto_pet_detectado": bool(perfil.get("dejeto_pet_detectado", True)),
+        "xixi_ou_urina_detectado": bool(perfil.get("xixi_ou_urina_detectado", False)),
+        "coco_ou_fezes_detectado": bool(perfil.get("coco_ou_fezes_detectado", False)),
+        "nivel_risco": perfil.get("nivel_risco", "ALTO"),
+        "vinculado": vinculado,
+        "unidade": unidade,
+        "responsavel": responsavel,
+        "cadastro_ref": cadastro_ref,
+        "status": "ENVIADO_ADMINISTRACAO_TEMPO_REAL (DEMO)",
+        "imagem_b64": imagem_b64
     }
     salvar_ocorrencia_db(oc)
     return oc
 
 
-def gerar_relatorio_administracao() -> dict:
-    ocorrencias = carregar_ocorrencias_db()
-    cadastros = listar_cadastros()
-    total_oc = len(ocorrencias)
-    total_coco = sum(1 for o in ocorrencias if o.get("coco_ou_fezes_detectado") or "coco" in str(o.get("resumo", "")).lower())
-    total_xixi = sum(1 for o in ocorrencias if o.get("xixi_ou_urina_detectado") or "xixi" in str(o.get("resumo", "")).lower())
-    total_vinculadas = sum(1 for o in ocorrencias if o.get("vinculado"))
-    ultima = ocorrencias[0] if ocorrencias else None
-
-    linhas = [
-        "=================================================================",
-        "RELATORIO EM TEMPO REAL � GUARDIAO CONDOMINIOS (ADMINISTRACAO)",
-        f"Gerado em: {agora_br().strftime('%d/%m/%Y %H:%M:%S')} | Modo: AUTONOMO 24H NUVEM",
-        f"Malha Monitorada: {TOTAL_CAMERAS_CONDOMINIO} cameras | Cadastros ativos: {len(cadastros)}",
-        f"Ocorrencias registradas: {total_oc} | Dejetos (Coco): {total_coco} | Vinculadas a unidade: {total_vinculadas}",
-        "================================================================="
-    ]
-    for o in ocorrencias[:10]:
-        linhas.append(
-            f"[{o.get('data_hora')}] [{o.get('camera_id', 'CAM-0418')}] {o.get('local')} | "
-            f"Unidade: {o.get('unidade')} ({o.get('responsavel')}) | {o.get('resumo')}"
-        )
-    if len(linhas) == 6:
-        linhas.append("Aguardando proximo ciclo automatico da IA na nuvem...")
-
-    return {
-        "gerado_em": agora_br().strftime("%d/%m/%Y %H:%M:%S"),
-        "modo_autonomo": "ATIVO_24H_NUVEM",
-        "total_cameras": TOTAL_CAMERAS_CONDOMINIO,
-        "total_ocorrencias": total_oc,
-        "total_coco": total_coco,
-        "total_xixi": total_xixi,
-        "total_vinculadas": total_vinculadas,
-        "ultima_ocorrencia": ultima,
-        "texto_relatorio": "\n".join(linhas)
-    }
+def _proximo_arquivo_aleatorio_sem_repeticao_imediata() -> Path | None:
+    arquivos = listar_arquivos_monitor()
+    if not arquivos:
+        return None
+    fila = STATE.get("fila_aleatoria", [])
+    ultimo = STATE.get("ultimo_arquivo", "")
+    if not fila:
+        fila = [str(p) for p in arquivos]
+        random.shuffle(fila)
+        if len(fila) > 1 and fila[0] == ultimo:
+            fila[0], fila[-1] = fila[-1], fila[0]
+    escolhido_str = fila.pop(0)
+    STATE["fila_aleatoria"] = fila
+    STATE["ultimo_arquivo"] = escolhido_str
+    return Path(escolhido_str)
 
 
-STATE = {"indice": -1, "ultima_ciclo": 0.0, "ciclos_executados": 0}
+STATE = {
+    "ultima_ciclo": 0.0,
+    "ciclo_num": 0,
+    "fila_aleatoria": [],
+    "ultimo_arquivo": "",
+    "ultima_ocorrencia": None
+}
 
 
-async def ciclo_autonomo_nuvem():
-    if (time.time() - STATE["ultima_ciclo"]) < INTERVALO_SEG:
+async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
+    agora_ts = time.time()
+    if not forcar_agora and (agora_ts - float(STATE.get("ultima_ciclo") or 0.0)) < INTERVALO_SEG:
         return
-    STATE["ciclos_executados"] += 1
-    ciclo_num = STATE["ciclos_executados"]
-    imgs = listar_imagens()
-
-    if imgs:
-        STATE["indice"] = (STATE["indice"] + 1) % len(imgs)
-        arq = imgs[STATE["indice"]]
-        b64_real, det_luz = _inspecionar_b64(arq)
-        cam_id = f"CAM-{((ciclo_num * 137) % TOTAL_CAMERAS_CONDOMINIO) + 1:04d}"
-        eh_coco = "coco" in arq.name.lower()
-        locais_pet = ["�rea comum entre pr�dios", "Gramado do Bloco A", "Alameda central das torres", "Passeio pr�ximo ao jardim"]
-        local_sel = locais_pet[STATE["indice"] % len(locais_pet)]
-        tipo_txt = "dejetos (coc�)" if eh_coco else "mic��o (xixi)"
-        _montar_e_salvar_ocorrencia(
-            categoria="PET_AREA_COMUM",
-            local=local_sel,
-            resumo=f"Detec��o visual autom�tica em {arq.name} (pet / {tipo_txt} em {local_sel.lower()}).",
-            arquivo=arq.name,
-            condicao_local=det_luz,
-            camera_id=cam_id,
-            nivel_risco="ALTO",
-            dejeto_pet_detectado=True,
-            coco_ou_fezes_detectado=eh_coco,
-            imagem_b64=b64_real
-        )
-    else:
-        STATE["indice"] = (STATE["indice"] + 1) % len(CENARIOS_AUTONOMOS)
-        cen = CENARIOS_AUTONOMOS[STATE["indice"]]
-        data_hora_str = agora_br().strftime("%d/%m/%Y %H:%M:%S")
-        img_b64 = gerar_imagem_evidencia_b64(
-            camera_id=cen["camera_id"],
-            local_area=cen["local"],
-            rotulo=cen["rotulo_alvo"],
-            data_hora_str=data_hora_str,
-            cor_fundo=cen["cor_fundo"],
-            cor_destaque=cen["cor_destaque"]
-        )
-        _montar_e_salvar_ocorrencia(
-            categoria=cen["categoria"],
-            local=cen["local"],
-            resumo=cen["resumo"],
-            arquivo=f"FRAME_AUTONOMO_{cen['camera_id']}_C{ciclo_num}.jpg",
-            condicao_local=f"Ciclo autonomo #{ciclo_num} � {TOTAL_CAMERAS_CONDOMINIO} cameras ativas",
-            camera_id=cen["camera_id"],
-            nivel_risco=cen["nivel_risco"],
-            dejeto_pet_detectado=cen["dejeto_pet_detectado"],
-            xixi_ou_urina_detectado=cen["xixi_ou_urina_detectado"],
-            coco_ou_fezes_detectado=cen["coco_ou_fezes_detectado"],
-            imagem_b64=img_b64
-        )
+    arq = _proximo_arquivo_aleatorio_sem_repeticao_imediata()
+    if arq is None:
+        return
+    STATE["ciclo_num"] = int(STATE.get("ciclo_num") or 0) + 1
+    ciclo_num = STATE["ciclo_num"]
+    perfil = _perfil_para_arquivo(arq)
+    img_b64 = _preparar_imagem_evidencia(
+        arq,
+        perfil.get("rotulo_alvo", arq.name),
+        perfil.get("local", ""),
+        perfil.get("cor_destaque", (239, 68, 68))
+    )
+    perfil = _refinar_com_gemini_se_houver_chave(img_b64, perfil)
+    oc = _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_num, img_b64)
+    STATE["ultima_ocorrencia"] = oc
     STATE["ultima_ciclo"] = time.time()
 
 
-async def loop_nuvem():
-    iniciar_db()
-    # Dispara uma ocorrencia inicial logo ao subir para demonstracao imediata a administracao
-    if len(carregar_ocorrencias_db()) == 0:
-        STATE["ultima_ciclo"] = 0.0
-        await ciclo_autonomo_nuvem()
-    else:
-        STATE["ultima_ciclo"] = time.time()
-    while True:
-        await asyncio.sleep(3)
-        try:
-            await ciclo_autonomo_nuvem()
-        except Exception as exc:
-            print(f"[COND-NUVEM] Aviso no ciclo autonomo: {exc}", flush=True)
-            STATE["ultima_ciclo"] = time.time()
-
-
-@app.on_event("startup")
-async def on_startup():
-    iniciar_db()
-    asyncio.create_task(loop_nuvem())
-
-
-def enriquecer_ocorrencia_condominio_api(item: dict, ciclo: int = 1) -> dict:
-    d = dict(item) if isinstance(item, dict) else {}
-    cam = d.get("camera_id") or "CAM-0418"
-    area = d.get("local_area") or d.get("local") or "Area comum entre predios"
-    sintese = d.get("resumo_quadro_condominio") or montar_quadro_tempo_real_condominio(
-        cam, area, ciclo, d.get("resumo") or ""
-    )["resumo_quadro"]
-    d["modulo_condominio"] = "GUARDIAO_CONDOMINIOS"
-    d["camera_id"] = cam
-    d["local_area"] = area
-    d["ciclo"] = int(ciclo)
-    d["resumo_quadro_condominio"] = sintese
-    return d
-
-
-@app.get("/api/estado")
-async def api_estado():
-    return JSONResponse({
-        "agora": agora_br().strftime("%d/%m/%Y � %H:%M:%S"),
-        "modo_autonomo": "ATIVO_24H_NUVEM",
-        "total_cameras": TOTAL_CAMERAS_CONDOMINIO,
-        "ciclos_executados": STATE["ciclos_executados"],
-        "ocorrencias": carregar_ocorrencias_db(),
-        "cadastros": listar_cadastros(),
-        "relatorio_administracao": gerar_relatorio_administracao()
-    })
-
-
-@app.get("/api/relatorio-administracao")
-async def api_relatorio_administracao():
-    return JSONResponse(gerar_relatorio_administracao())
-
-
-@app.get("/api/relatorio-administracao.txt", response_class=PlainTextResponse)
-async def api_relatorio_administracao_txt():
-    return gerar_relatorio_administracao()["texto_relatorio"]
-
-
-@app.post("/api/cadastro")
-async def api_cadastro(req: Request):
-    d = await req.json()
-    salvar_cadastro(
-        d.get("tipo_cadastro") or "MORADOR",
-        d.get("identificador") or "",
-        d.get("unidade") or "",
-        d.get("responsavel") or "",
-        d.get("observacao") or ""
-    )
-    return JSONResponse({"ok": True, "cadastros": listar_cadastros()})
-
-
-@app.post("/api/registrar-evento")
-async def api_registrar_evento(req: Request):
-    d = await req.json()
-    oc = _montar_e_salvar_ocorrencia(
-        d.get("categoria") or "PET_AREA_COMUM",
-        d.get("local") or "Area comum entre predios",
-        d.get("resumo") or "Evento registrado para apuracao da administracao.",
-        camera_id=d.get("camera_id") or "CAM-0418"
-    )
-    return JSONResponse({"ok": True, "ocorrencia": oc})
+def _montar_texto_relatorio_txt() -> str:
+    ocorrencias = carregar_ocorrencias_db()
+    cadastros = listar_cadastros()
+    arquivos = [p.name for p in listar_arquivos_monitor()]
+    agora_str = agora_br().strftime("%d/%m/%Y %H:%M:%S")
+    linhas = [
+        "========================================================================",
+        "GUARDIAO CONDOMINIOS — RELATORIO DE ADMINISTRACAO (TEMPO REAL)",
+        f"CONDOMINIO: RESIDENCIAL GAMAGGIORE ({TOTAL_TORRES_GAMAGGIORE} TORRES DE {ANDARES_POR_TORRE} ANDARES — DEMO)",
+        f"ATUALIZADO EM: {agora_str} | INTERVALO DO LOOP: {INTERVALO_SEG}s (2 MINUTOS)",
+        "========================================================================",
+        AVISO_DEMONSTRACAO,
+        "------------------------------------------------------------------------",
+        f"IMAGENS DE DEMONSTRACAO DISPONIVEIS ({len(arquivos)}): {', '.join(arquivos)}",
+        f"CADASTROS DE DEMONSTRACAO ({len(cadastros)}): {len(cadastros)} registros ativos",
+        f"TOTAL DE OCORRENCIAS NO HISTORICO: {len(ocorrencias)}",
+        "========================================================================",
+        ""
+    ]
+    if not ocorrencias:
+        linhas.append("Nenhuma ocorrencia registrada ate o momento.")
+    for idx, o in enumerate(ocorrencias, start=1):
+        linhas.extend([
+            f"[{idx}] ID: {o.get('id')} | DATA/HORA: {o.get('data_hora')} | RISCO: {o.get('nivel_risco')}",
+            f"    MODO: DEMONSTRACAO ILUSTRATIVA (NAO CONECTADO AS CAMERAS REAIS)",
+            f"    CAMERA/LOCAL: {o.get('camera_id')} — {o.get('local')}",
+            f"    IMAGEM REFERENCIA: {o.get('arquivo_origem')} (Ciclo #{o.get('ciclo_num')})",
+            f"    DESCRICAO/OCORRENCIA: {o.get('resumo')}",
+            f"    ASSOCIACAO (DEMO): Unidade {o.get('unidade')} | {o.get('responsavel')} ({o.get('cadastro_ref')})",
+            f"    STATUS: {o.get('status')}",
+            "------------------------------------------------------------------------"
+        ])
+    return "\n".join(linhas)
 
 
 @app.get("/", response_class=HTMLResponse)
 async def home():
-    return """<!DOCTYPE html>
+    html = """<!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GUARDIAO CONDOMINIOS � AUTONOMO 24H NUVEM</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guardiao Condominios — Residencial Gamaggiore (Demo)</title>
 <style>
-body{margin:0;background:#090d16;color:#e6eef8;font-family:Segoe UI,sans-serif}
-header{background:#0d2545;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #16a34a;flex-wrap:wrap;gap:8px}
-.wrap{max-width:1120px;margin:0 auto;padding:14px}
-.card{background:#111827;border:1px solid #243247;border-radius:8px;padding:14px;margin-bottom:14px}
-h3{margin:0 0 10px 0;color:#86efac;font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:8px}
-input,select{background:#0b101b;color:#fff;border:1px solid #334155;border-radius:6px;padding:8px;font-size:12px;width:100%;box-sizing:border-box}
-button{background:#16a34a;color:#fff;border:none;border-radius:6px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:12px}
-.item{background:#0b101b;border:1px solid #1e293b;border-radius:6px;padding:10px;margin-top:8px;font-size:12px;line-height:1.45}
-.ok{color:#86efac;font-weight:700}.pend{color:#fcd34d;font-weight:700}
-.relatorio-box{background:#060a12;border:1px solid #2563eb;border-radius:6px;padding:10px;font-family:Consolas,monospace;font-size:11px;white-space:pre-wrap;color:#cbd5e1;max-height:240px;overflow:auto}
-.evidencia-img{max-width:340px;width:100%;border-radius:6px;border:1px solid #334155;margin-top:8px;display:block}
-.badge{background:#14532d;color:#86efac;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  body { font-family: Arial, sans-serif; background:#0b1220; color:#e2e8f0; margin:0; padding:18px; }
+  .banner-demo { background:#451a03; border:1px solid #f59e0b; color:#fde68a; padding:12px 16px; border-radius:8px; margin-bottom:16px; font-size:14px; line-height:1.45; }
+  .topo { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; }
+  .btn { background:#2563eb; color:#fff; border:none; padding:9px 14px; border-radius:6px; cursor:pointer; text-decoration:none; font-weight:bold; font-size:13px; }
+  .btn.sec { background:#0f766e; }
+  .grid { display:grid; grid-template-columns: 1.35fr 1fr; gap:16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background:#111c33; border:1px solid #1e293b; border-radius:10px; padding:14px; }
+  .item { border-bottom:1px solid #1e293b; padding:12px 0; }
+  .item:last-child { border-bottom:none; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:bold; background:#1e3a8a; color:#bfdbfe; }
+  .badge.alto { background:#7f1d1d; color:#fecaca; }
+  .badge.medio { background:#78350f; color:#fde68a; }
+  .evidencia-img { max-width:100%; max-height:240px; border-radius:8px; margin-top:8px; border:1px solid #334155; display:block; }
+  .ok { color:#4ade80; font-weight:bold; }
+  .meta { color:#94a3b8; font-size:12px; }
+  input, select { background:#0b1220; color:#f8fafc; border:1px solid #334155; padding:7px 9px; border-radius:6px; width:100%; box-sizing:border-box; margin-bottom:8px; }
 </style>
 </head>
 <body>
-<header>
-  <div><b>GUARDIAO CONDOMINIOS</b> � AUTONOMO 24H NUVEM <span class="badge">1.240 CAMERAS ATIVAS</span></div>
-  <div id="relogio">--/--/---- --:--:--</div>
-</header>
-<div class="wrap">
-  <div class="card">
-    <h3>RELATORIO EM TEMPO REAL PARA A ADMINISTRACAO DO CONDOMINIO (AUTOMATICO 24H)</h3>
-    <div id="resumoAdmin" class="item">Carregando indicadores da administracao...</div>
-    <div id="relatorioTexto" class="relatorio-box" style="margin-top:8px;">Aguardando relatorio...</div>
+  <div class="banner-demo">
+    <strong>AVISO DE DEMONSTRACAO — RESIDENCIAL GAMAGGIORE (7 TORRES DE 20 ANDARES):</strong> As imagens exibidas sao ilustrativas de demonstracao e as associacoes a unidades/moradores/condutores sao ilustrativas apenas para demonstrar como o sistema vincula ocorrencias a cadastros. <strong>Nenhuma camera real do condominio esta conectada neste momento</strong>; conexoes reais so ocorrerao apos autorizacao formal. Ciclo automatico configurado a cada <strong>2 minutos (120s)</strong> com sorteio aleatorio sem repeticao imediata entre todas as imagens disponiveis.
   </div>
-
-  <div class="card">
-    <h3>1. CADASTRO INTERNO DO CONDOMINIO (MORADORES, PETS, PLACAS/ADESIVOS, UNIDADES)</h3>
-    <div class="grid">
-      <select id="cTipo">
-        <option value="PET CADASTRADO">PET CADASTRADO</option>
-        <option value="MORADOR">MORADOR</option>
-        <option value="VEICULO / BICICLETA / SKATE">VEICULO / BICICLETA / SKATE</option>
-      </select>
-      <input id="cIdent" placeholder="Ex: CACHORRO CARAMELO / PORTE MEDIO">
-      <input id="cUnid" placeholder="Ex: BLOCO A - AP 204">
-      <input id="cResp" placeholder="Nome do proprietario / responsavel">
+  <div class="topo">
+    <div>
+      <h2 style="margin:0;">Guardiao Condominios — Relatorio em Tempo Real</h2>
+      <div class="meta" id="statusTopo">Carregando estado...</div>
     </div>
-    <button onclick="salvarCadastro()">SALVAR NO CADASTRO INTERNO</button>
-    <div id="listaCadastros"></div>
+    <div>
+      <button class="btn" onclick="forcarCiclo()">Capturar / Analisar Agora</button>
+      <a class="btn sec" href="/relatorio-administracao.txt" target="_blank">Abrir / Baixar Relatorio .TXT</a>
+    </div>
   </div>
-
-  <div class="card">
-    <h3>2. OCORRENCIAS CAPTURADAS AUTOMATICAMENTE PELA IA (IMAGEM + CRUZAMENTO + ADMINISTRACAO)</h3>
-    <div id="listaOcorrencias"></div>
+  <div class="grid">
+    <div class="card">
+      <h3 style="margin-top:0;">Ocorrencias e Evidencias (Demonstracao)</h3>
+      <div id="listaOcorrencias">Aguardando captura automatica da IA...</div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">Cadastrar Unidade / Morador / Pet (Demo)</h3>
+      <form onsubmit="criarCadastro(event)">
+        <select id="tipo_cadastro">
+          <option value="PET">PET</option>
+          <option value="MORADOR">MORADOR</option>
+          <option value="VEICULO / BICICLETA / SKATE">VEICULO / BICICLETA / SKATE</option>
+        </select>
+        <input id="identificador" placeholder="Ex.: CAO BRANCO E MARROM / PORTE MEDIO" required>
+        <input id="unidade" placeholder="Ex.: TORRE 3 - AP 1605" required>
+        <input id="responsavel" placeholder="Ex.: CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR: RAISSA RIBEIRO DINIZ" required>
+        <input id="observacao" placeholder="Observacao (opcional)">
+        <button class="btn" type="submit">Salvar Cadastro</button>
+      </form>
+      <hr style="border-color:#1e293b; margin:14px 0;">
+      <h4 style="margin:0 0 8px 0;">Cadastros Registrados</h4>
+      <div id="listaCadastros" class="meta">Carregando...</div>
+    </div>
   </div>
-</div>
 <script>
-function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
-async function salvarCadastro(){
-  await fetch("/api/cadastro",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-    tipo_cadastro:document.getElementById("cTipo").value,
-    identificador:document.getElementById("cIdent").value,
-    unidade:document.getElementById("cUnid").value,
-    responsavel:document.getElementById("cResp").value
-  })});
-  document.getElementById("cIdent").value="";
-  document.getElementById("cUnid").value="";
-  document.getElementById("cResp").value="";
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+}
+async function atualizar() {
+  try {
+    const r = await fetch("/api/estado");
+    const d = await r.json();
+    document.getElementById("statusTopo").textContent =
+      "Ciclo #" + d.ciclo_num + " | Intervalo: " + d.intervalo_seg + "s | Imagens: " + d.total_imagens +
+      " | Proximo ciclo em ~" + d.prox_ciclo_seg + "s";
+    const ocs = d.ocorrencias || [];
+    document.getElementById("listaOcorrencias").innerHTML = ocs.map(o => {
+      const rClass = (o.nivel_risco || "").toLowerCase();
+      return "<div class='item'>" +
+        "<span class='badge " + esc(rClass) + "'>" + esc(o.nivel_risco) + "</span> " +
+        "<span class='meta'>" + esc(o.data_hora) + " | Img: " + esc(o.arquivo_origem) + "</span><br>" +
+        "<b>Local:</b> " + esc(o.local) + " (" + esc(o.camera_id) + ")<br>" +
+        "<b>Ocorrencia IA:</b> " + esc(o.resumo) + "<br>" +
+        "<span class='ok'>Unidade: " + esc(o.unidade) + " | Responsavel/Condutor: " + esc(o.responsavel) + "</span> " +
+        "<span class='meta'>(" + esc(o.cadastro_ref) + ")</span><br>" +
+        "<span class='meta'><b>Status:</b> " + esc(o.status) + "</span>" +
+        (o.imagem_b64 ? "<img class='evidencia-img' src='data:image/jpeg;base64," + o.imagem_b64 + "' alt='Evidencia Demonstracao IA'>" : "") +
+        "</div>";
+    }).join("") || "<div class='item'>Aguardando captura automatica da IA...</div>";
+    const cads = d.cadastros || [];
+    document.getElementById("listaCadastros").innerHTML = cads.map(c =>
+      "<div style='padding:5px 0;border-bottom:1px solid #1e293b;'><b>" + esc(c.unidade) + "</b> — " +
+      esc(c.responsavel) + " <span class='meta'>(" + esc(c.tipo_cadastro) + ": " + esc(c.identificador) + ")</span></div>"
+    ).join("") || "Nenhum cadastro.";
+  } catch (e) {}
+}
+async function forcarCiclo() {
+  await fetch("/api/executar-agora", {method: "POST"});
   atualizar();
 }
-async function atualizar(){
-  const r = await fetch("/api/estado");
-  const d = await r.json();
-  document.getElementById("relogio").textContent = d.agora;
-  const rel = d.relatorio_administracao || {};
-  document.getElementById("resumoAdmin").innerHTML =
-    "<b>Status:</b> <span class='ok'>"+esc(rel.modo_autonomo||"ATIVO_24H_NUVEM")+"</span> | " +
-    "<b>Cameras:</b> "+esc(rel.total_cameras||1240)+" | " +
-    "<b>Ocorrencias:</b> "+esc(rel.total_ocorrencias||0)+" | " +
-    "<b>Coco/Dejetos:</b> "+esc(rel.total_coco||0)+" | " +
-    "<b>Vinculadas a Unidade:</b> "+esc(rel.total_vinculadas||0)+" | " +
-    "<a href='/api/relatorio-administracao.txt' target='_blank' style='color:#93c5fd;'>Abrir Relatorio (.TXT)</a>";
-  document.getElementById("relatorioTexto").textContent = rel.texto_relatorio || "";
-
-  document.getElementById("listaCadastros").innerHTML = (d.cadastros||[]).map(c =>
-    "<div class='item'><b>"+esc(c.tipo_cadastro)+"</b> | "+esc(c.identificador)+" | <b>Unidade:</b> "+esc(c.unidade)+" | <b>Responsavel:</b> "+esc(c.responsavel)+"</div>"
-  ).join("") || "<div class='item'>Nenhum cadastro registrado.</div>";
-
-  document.getElementById("listaOcorrencias").innerHTML = (d.ocorrencias||[]).map(o =>
-    "<div class='item'><b>["+esc(o.id)+"]</b> "+esc(o.data_hora)+" | <b>Camera:</b> "+esc(o.camera_id||"CAM-0418")+" | <b>Local:</b> "+esc(o.local)+"<br>"+
-    "<b>Ocorrencia IA:</b> "+esc(o.resumo)+"<br>"+
-    "<span class='"+(o.vinculado?"ok":"pend")+"'>Unidade: "+esc(o.unidade)+" | Responsavel: "+esc(o.responsavel)+"</span> ("+esc(o.cadastro_ref)+") | <b>Status:</b> "+esc(o.status||"ENVIADO_ADMINISTRACAO_TEMPO_REAL") +
-    (o.imagem_b64 ? "<img class='evidencia-img' src='data:image/jpeg;base64,"+o.imagem_b64+"' alt='Evidencia IA'>" : "") +
-    "</div>"
-  ).join("") || "<div class='item'>Aguardando captura automatica da IA...</div>";
+async function criarCadastro(ev) {
+  ev.preventDefault();
+  const body = {
+    tipo_cadastro: document.getElementById("tipo_cadastro").value,
+    identificador: document.getElementById("identificador").value,
+    unidade: document.getElementById("unidade").value,
+    responsavel: document.getElementById("responsavel").value,
+    observacao: document.getElementById("observacao").value
+  };
+  await fetch("/api/cadastros", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body)
+  });
+  ev.target.reset();
+  atualizar();
 }
 atualizar();
 setInterval(atualizar, 3000);
 </script>
 </body>
 </html>"""
+    return HTMLResponse(content=html)
 
 
+@app.get("/api/estado")
+async def api_estado():
+    await ciclo_autonomo_nuvem(forcar_agora=False)
+    ocorrencias = carregar_ocorrencias_db()
+    cadastros = listar_cadastros()
+    arquivos = listar_arquivos_monitor()
+    decorrido = time.time() - float(STATE.get("ultima_ciclo") or time.time())
+    prox_seg = max(0, int(INTERVALO_SEG - decorrido))
+    return JSONResponse({
+        "ok": True,
+        "modo_demonstracao": True,
+        "aviso_demonstracao": AVISO_DEMONSTRACAO,
+        "intervalo_seg": INTERVALO_SEG,
+        "ciclo_num": STATE.get("ciclo_num", 0),
+        "prox_ciclo_seg": prox_seg,
+        "total_imagens": len(arquivos),
+        "imagens_disponiveis": [p.name for p in arquivos],
+        "ocorrencias": ocorrencias,
+        "cadastros": cadastros
+    })
 
-import threading, time, urllib.request
+
+@app.post("/api/executar-agora")
+async def api_executar_agora():
+    await ciclo_autonomo_nuvem(forcar_agora=True)
+    return JSONResponse({"ok": True, "ciclo_num": STATE.get("ciclo_num", 0)})
+
+
+@app.post("/api/cadastros")
+async def api_cadastros(request: Request):
+    dados = await request.json()
+    salvar_cadastro(
+        dados.get("tipo_cadastro", "PET"),
+        dados.get("identificador", ""),
+        dados.get("unidade", ""),
+        dados.get("responsavel", ""),
+        dados.get("observacao", "")
+    )
+    return JSONResponse({"ok": True, "cadastros": listar_cadastros()})
+
+
+@app.get("/relatorio-administracao.txt", response_class=PlainTextResponse)
+async def relatorio_administracao_txt():
+    await ciclo_autonomo_nuvem(forcar_agora=False)
+    texto = _montar_texto_relatorio_txt()
+    return PlainTextResponse(
+        content=texto,
+        headers={"Content-Disposition": 'inline; filename="relatorio-administracao-gamaggiore-demo.txt"'}
+    )
+
+
+async def loop_nuvem():
+    iniciar_db()
+    if len(carregar_ocorrencias_db()) == 0:
+        STATE["ultima_ciclo"] = 0.0
+        await ciclo_autonomo_nuvem(forcar_agora=True)
+    else:
+        STATE["ultima_ciclo"] = time.time()
+    while True:
+        await asyncio.sleep(3)
+        try:
+            await ciclo_autonomo_nuvem(forcar_agora=False)
+        except Exception as exc:
+            print(f"[COND-NUVEM] Aviso no ciclo autonomo: {exc}", flush=True)
+
+
+@app.on_event("startup")
+async def _on_startup():
+    asyncio.create_task(loop_nuvem())
+
+
 def _keepalive():
-    url = os.environ.get('KEEPALIVE_URL', 'https://guardiao-condominios-nuvem-1.onrender.com/api/estado').strip()
+    url = os.environ.get("KEEPALIVE_URL", "https://guardiao-condominios-nuvem-1.onrender.com/api/estado").strip()
     while True:
         time.sleep(240)
         if url:
@@ -645,9 +758,10 @@ def _keepalive():
                 urllib.request.urlopen(url, timeout=15).read()
             except Exception:
                 pass
+
+
 threading.Thread(target=_keepalive, daemon=True).start()
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app:app", host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
-
-
