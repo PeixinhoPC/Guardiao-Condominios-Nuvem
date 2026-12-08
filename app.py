@@ -820,23 +820,28 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
 
 import asyncio
 _LOOP_TASK = None
+_ULTIMO_ERRO_LOOP = None
+
+async def _rodar_ciclo_seguro():
+    global _ULTIMO_ERRO_LOOP
+    try:
+        res = ciclo_autonomo_nuvem(forcar_agora=True)
+        if asyncio.iscoroutine(res):
+            await res
+        _ULTIMO_ERRO_LOOP = None
+    except Exception as exc:
+        _ULTIMO_ERRO_LOOP = repr(exc)
 
 async def _loop_autonomo_2min():
-    await asyncio.sleep(2)
+    intervalo = INTERVALO_SEG if "INTERVALO_SEG" in globals() else 120
     while True:
-        try:
-            await ciclo_autonomo_nuvem(forcar_agora=True)
-        except Exception:
-            pass
-        await asyncio.sleep(INTERVALO_SEG if "INTERVALO_SEG" in globals() else 120)
+        await asyncio.sleep(intervalo)
+        await _rodar_ciclo_seguro()
 
 @app.on_event("startup")
 async def _iniciar_loop_autonomo():
     global _LOOP_TASK
-    try:
-        await ciclo_autonomo_nuvem(forcar_agora=True)
-    except Exception:
-        pass
+    await _rodar_ciclo_seguro()
     if _LOOP_TASK is None or _LOOP_TASK.done():
         _LOOP_TASK = asyncio.create_task(_loop_autonomo_2min())
 
