@@ -556,14 +556,12 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
         perfil.get("resumo", "")
     )
     unidade_final = unidade or perfil.get("unidade", "TORRE 1 - AP 0101")
-    resp_final = responsavel or perfil.get("responsavel", "MORADOR DEMO")
-    resumo_final = perfil.get("resumo", "")
-
+    resp_base = responsavel or perfil.get("responsavel", "MORADOR DEMO")
     vel = perfil.get("velocidade_estimada_kmh")
     lim_area = perfil.get("limite_area_kmh", 6.0)
     lim_geral = perfil.get("limite_geral_mobilidade_kmh", 10.0)
     lim_carro = perfil.get("limite_carros_kmh", 20.0)
-    tipo_veic = perfil.get("tipo_veiculo_leve", "")
+    tipo_veic = perfil.get("tipo_veiculo_leve", "") or "VEICULO"
 
     vel_acima = False
     if vel is not None:
@@ -573,33 +571,29 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
             vel_acima = True
 
     if perfil.get("categoria") == "MOBILIDADE_VELOCIDADE_INCOMPATIVEL" or vel is not None:
-        alvo_nome = tipo_veic or "VEICULO DE MICROMOBILIDADE"
-        marcador_condutor = f" | ESTA CONDUZINDO: {alvo_nome} a {vel} km/h (VINCULADO A {unidade_final} | LIMITE AREA {lim_area} km/h / GERAL {lim_geral} km/h | CARROS MAX {lim_carro} km/h)"
-        if marcador_condutor not in resp_final:
-            resp_final = f"{resp_final}{marcador_condutor}"
-        alerta_vel = (
-            f"ALERTA VELOCIDADE ACIMA DO DETERMINADO: {vel} km/h "
-            f"(Limite area: {lim_area} km/h | Teto geral: {lim_geral} km/h | Carros max: {lim_carro} km/h). "
-            f"Vinculado a {unidade_final} ? {resp_final}. "
-            f"Regra programada para execucao automatica assim que conectar as cameras."
+        resp_final = f"{resp_base} | CONDUZINDO: {tipo_veic} ({vel} km/h)"
+        resumo_curto = (
+            f"CONDUZINDO {tipo_veic} a {vel} km/h (limites: {lim_area} km/h area / {lim_geral} km/h geral; carros {lim_carro} km/h) ? "
+            f"{perfil.get('resumo', '').split('.')[0].strip()}."
         )
-        if alerta_vel not in resumo_final:
-            resumo_final = f"{resumo_final} {alerta_vel}".strip()
+    else:
+        resp_final = resp_base
+        resumo_curto = perfil.get("resumo", "").split(".")[0].strip() or "Ocorrencia registrada."
 
     oc = {
         "id": f"OC-{agora.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6].upper()}",
         "iso_dt": agora.isoformat(),
         "data_hora": agora.strftime("%d/%m/%Y %H:%M:%S"),
-        "condominio": "RESIDENCIAL GAMAGGIORE (7 TORRES / 20 ANDARES ? DEMONSTRACAO)",
-        "camera_id": perfil.get("camera_id", "CAM-T3-0104"),
+        "condominio": "RESIDENCIAL GAMAGGIORE (7 TORRES / 20 ANDARES ? DEMO)",
+        "camera_id": perfil.get("camera_id", "CAM-DEMO"),
         "local": perfil.get("local", "Area comum ? Residencial Gamaggiore"),
         "arquivo_origem": nome_arquivo,
         "ciclo_num": ciclo_num,
         "modo_demonstracao": True,
         "aviso_demonstracao": AVISO_DEMONSTRACAO,
-        "categoria": perfil.get("categoria", "PET_AREA_COMUM"),
-        "resumo": resumo_final,
-        "dejeto_pet_detectado": bool(perfil.get("dejeto_pet_detectado", True)),
+        "categoria": perfil.get("categoria", "OCORRENCIA_DEMO"),
+        "resumo": resumo_curto,
+        "dejeto_pet_detectado": bool(perfil.get("dejeto_pet_detectado", False)),
         "xixi_ou_urina_detectado": bool(perfil.get("xixi_ou_urina_detectado", False)),
         "coco_ou_fezes_detectado": bool(perfil.get("coco_ou_fezes_detectado", False)),
         "velocidade_estimada_kmh": vel,
@@ -607,7 +601,7 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
         "limite_geral_mobilidade_kmh": lim_geral,
         "limite_carros_kmh": lim_carro,
         "velocidade_acima_permitida": vel_acima,
-        "tipo_veiculo_leve": tipo_veic,
+        "tipo_veiculo_leve": tipo_veic if vel is not None else "",
         "risco_abalroamento": bool(perfil.get("risco_abalroamento", False)),
         "execucao_automatica_ao_conectar_cameras": True,
         "nivel_risco": perfil.get("nivel_risco", "ALTO"),
@@ -615,7 +609,7 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
         "unidade": unidade_final,
         "responsavel": resp_final,
         "cadastro_ref": cadastro_ref,
-        "status": "ENVIADO_ADMINISTRACAO_TEMPO_REAL (DEMO)",
+        "status": "ENVIADO_ADMINISTRACAO (DEMO)",
         "imagem_b64": imagem_b64
     }
     salvar_ocorrencia_db(oc)
@@ -670,39 +664,25 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
 
 
 def _montar_texto_relatorio_txt() -> str:
-    ocorrencias = carregar_ocorrencias_db()
-    cadastros = listar_cadastros()
-    arquivos = [p.name for p in listar_arquivos_monitor()]
-    agora_str = agora_br().strftime("%d/%m/%Y %H:%M:%S")
+    agora = agora_br().strftime("%d/%m/%Y %H:%M:%S")
+    ocs = carregar_ocorrencias_db()
+    atual = ocs[0] if ocs else None
     linhas = [
-        "========================================================================",
-        "GUARDIAO CONDOMINIOS — RELATORIO DE ADMINISTRACAO (TEMPO REAL)",
-        f"CONDOMINIO: RESIDENCIAL GAMAGGIORE ({TOTAL_TORRES_GAMAGGIORE} TORRES DE {ANDARES_POR_TORRE} ANDARES — DEMO)",
-        f"ATUALIZADO EM: {agora_str} | INTERVALO DO LOOP: {INTERVALO_SEG}s (2 MINUTOS)",
-        "========================================================================",
-        AVISO_DEMONSTRACAO,
-        "------------------------------------------------------------------------",
-        f"IMAGENS DE DEMONSTRACAO DISPONIVEIS ({len(arquivos)}): {', '.join(arquivos)}",
-        f"CADASTROS DE DEMONSTRACAO ({len(cadastros)}): {len(cadastros)} registros ativos",
-        f"TOTAL DE OCORRENCIAS NO HISTORICO: {len(ocorrencias)}",
-        "========================================================================",
-        ""
+        "GUARDIAO CONDOMINIOS ? RELATORIO ATUAL (1 OCORRENCIA / 1 IMAGEM A CADA 2 MIN)",
+        f"CONDOMINIO: RESIDENCIAL GAMAGGIORE | ATUALIZADO: {agora}",
+        "-" * 72,
     ]
-    if not ocorrencias:
-        linhas.append("Nenhuma ocorrencia registrada ate o momento.")
-    for idx, o in enumerate(ocorrencias, start=1):
-        linhas.extend([
-            f"[{idx}] ID: {o.get('id')} | DATA/HORA: {o.get('data_hora')} | RISCO: {o.get('nivel_risco')}",
-            f"    MODO: DEMONSTRACAO ILUSTRATIVA (NAO CONECTADO AS CAMERAS REAIS)",
-            f"    CAMERA/LOCAL: {o.get('camera_id')} — {o.get('local')}",
-            f"    IMAGEM REFERENCIA: {o.get('arquivo_origem')} (Ciclo #{o.get('ciclo_num')})",
-            f"    DESCRICAO/OCORRENCIA: {o.get('resumo')}",
-            f"    ASSOCIACAO (DEMO): Unidade {o.get('unidade')} | {o.get('responsavel')} ({o.get('cadastro_ref')})",
-            f"    STATUS: {o.get('status')}",
-            "------------------------------------------------------------------------"
-        ])
+    if not atual:
+        linhas.append("Nenhuma ocorrencia registrada ainda.")
+        return "\n".join(linhas)
+    linhas.extend([
+        f"IMAGEM: {atual.get('arquivo_origem', '')} | HORA: {atual.get('data_hora', '')} | RISCO: {atual.get('nivel_risco', '')}",
+        f"LOCAL: {atual.get('local', '')} ({atual.get('camera_id', '')})",
+        f"UNIDADE: {atual.get('unidade', '')} | CONDUTOR/RESPONSAVEL: {atual.get('responsavel', '')}",
+        f"RESUMO: {atual.get('resumo', '')}",
+        f"ENVIO: {atual.get('status', '')}",
+    ])
     return "\n".join(linhas)
-
 
 @app.get("/", response_class=HTMLResponse)
 async def home():
