@@ -28,6 +28,35 @@ TOTAL_CAMERAS_CONDOMINIO = 1240
 TOTAL_TORRES_GAMAGGIORE = 7
 ANDARES_POR_TORRE = 20
 
+
+# --- FRENTES OPERACIONAIS ORGANIZADAS DO CONDOMINIO (SEM MISTURA) ---
+FRENTES_CONDOMINIO_ORDEM = {
+    "1_GARAGEM_VEICULOS": [
+        "Carro na contramao",
+        "Estacionamento em vaga proibida / PCD / idoso / carga e descarga",
+        "Veiculo parado bloqueando entrada ou saida",
+        "Porta de garagem aberta ou veiculo colado sem validacao",
+    ],
+    "2_AREAS_COMUNS_CONVIVENCIA": [
+        "Uso de area restrita fora do horario",
+        "Piscina / churrasqueira / salao / playground em situacao irregular",
+        "Descarte de lixo fora do local adequado",
+        "Vidro ou objeto perigoso no piso",
+    ],
+    "3_ACESSOS_ENTREGAS_PERIMETRO": [
+        "Pessoa desconhecida acompanhando morador sem passar pela portaria (tailgating)",
+        "Pacote ou encomenda deixada em area comum",
+        "Tentativa de acesso a area tecnica / manutencao",
+        "Objeto esquecido em area compartilhada",
+    ],
+    "4_SAUDE_OPERACIONAL_CAMERAS": [
+        "Camera offline",
+        "Imagem borrada ou obstruida",
+        "Angulo da camera alterado",
+        "Falha de sinal sem gerar alarme falso de ocorrencia",
+    ],
+}
+
 AVISO_DEMONSTRACAO = (
     "AVISO DE DEMONSTRACAO (RESIDENCIAL GAMAGGIORE — 7 TORRES DE 20 ANDARES): "
     "Imagens ilustrativas de demonstracao com associacoes a unidades/moradores/condutores "
