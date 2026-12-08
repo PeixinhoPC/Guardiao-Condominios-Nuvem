@@ -555,33 +555,71 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
         perfil.get("categoria", ""),
         perfil.get("resumo", "")
     )
+    unidade_final = unidade or perfil.get("unidade", "TORRE 1 - AP 0101")
+    resp_final = responsavel or perfil.get("responsavel", "MORADOR DEMO")
+    resumo_final = perfil.get("resumo", "")
+
+    vel = perfil.get("velocidade_estimada_kmh")
+    lim_area = perfil.get("limite_area_kmh", 6.0)
+    lim_geral = perfil.get("limite_geral_mobilidade_kmh", 10.0)
+    lim_carro = perfil.get("limite_carros_kmh", 20.0)
+    tipo_veic = perfil.get("tipo_veiculo_leve", "")
+
+    vel_acima = False
+    if vel is not None:
+        try:
+            vel_acima = float(vel) > float(lim_area) or float(vel) > float(lim_geral)
+        except Exception:
+            vel_acima = True
+
+    if perfil.get("categoria") == "MOBILIDADE_VELOCIDADE_INCOMPATIVEL" or vel is not None:
+        alvo_nome = tipo_veic or "VEICULO DE MICROMOBILIDADE"
+        marcador_condutor = f" | ESTA CONDUZINDO: {alvo_nome} a {vel} km/h (VINCULADO A {unidade_final} | LIMITE AREA {lim_area} km/h / GERAL {lim_geral} km/h | CARROS MAX {lim_carro} km/h)"
+        if marcador_condutor not in resp_final:
+            resp_final = f"{resp_final}{marcador_condutor}"
+        alerta_vel = (
+            f"ALERTA VELOCIDADE ACIMA DO DETERMINADO: {vel} km/h "
+            f"(Limite area: {lim_area} km/h | Teto geral: {lim_geral} km/h | Carros max: {lim_carro} km/h). "
+            f"Vinculado a {unidade_final} ? {resp_final}. "
+            f"Regra programada para execucao automatica assim que conectar as cameras."
+        )
+        if alerta_vel not in resumo_final:
+            resumo_final = f"{resumo_final} {alerta_vel}".strip()
+
     oc = {
         "id": f"OC-{agora.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6].upper()}",
         "iso_dt": agora.isoformat(),
         "data_hora": agora.strftime("%d/%m/%Y %H:%M:%S"),
-        "condominio": "RESIDENCIAL GAMAGGIORE (7 TORRES / 20 ANDARES — DEMONSTRACAO)",
+        "condominio": "RESIDENCIAL GAMAGGIORE (7 TORRES / 20 ANDARES ? DEMONSTRACAO)",
         "camera_id": perfil.get("camera_id", "CAM-T3-0104"),
-        "local": perfil.get("local", "Area comum — Residencial Gamaggiore"),
+        "local": perfil.get("local", "Area comum ? Residencial Gamaggiore"),
         "arquivo_origem": nome_arquivo,
         "ciclo_num": ciclo_num,
         "modo_demonstracao": True,
         "aviso_demonstracao": AVISO_DEMONSTRACAO,
         "categoria": perfil.get("categoria", "PET_AREA_COMUM"),
-        "resumo": perfil.get("resumo", ""),
+        "resumo": resumo_final,
         "dejeto_pet_detectado": bool(perfil.get("dejeto_pet_detectado", True)),
         "xixi_ou_urina_detectado": bool(perfil.get("xixi_ou_urina_detectado", False)),
         "coco_ou_fezes_detectado": bool(perfil.get("coco_ou_fezes_detectado", False)),
+        "velocidade_estimada_kmh": vel,
+        "limite_area_kmh": lim_area,
+        "limite_geral_mobilidade_kmh": lim_geral,
+        "limite_carros_kmh": lim_carro,
+        "velocidade_acima_permitida": vel_acima,
+        "tipo_veiculo_leve": tipo_veic,
+        "risco_abalroamento": bool(perfil.get("risco_abalroamento", False)),
+        "execucao_automatica_ao_conectar_cameras": True,
         "nivel_risco": perfil.get("nivel_risco", "ALTO"),
         "vinculado": vinculado,
-        "unidade": unidade,
-        "responsavel": responsavel,
+        "unidade": unidade_final,
+        "responsavel": resp_final,
         "cadastro_ref": cadastro_ref,
         "status": "ENVIADO_ADMINISTRACAO_TEMPO_REAL (DEMO)",
         "imagem_b64": imagem_b64
     }
     salvar_ocorrencia_db(oc)
     return oc
-
 
 def _proximo_arquivo_aleatorio_sem_repeticao_imediata() -> Path | None:
     arquivos = listar_arquivos_monitor()
