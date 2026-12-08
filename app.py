@@ -815,11 +815,10 @@ setInterval(atualizar, 3000);
     return HTMLResponse(content=html)
 
 
-@app.get("/api/estado")
-
 async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     return None
 
+@app.get("/api/estado")
 async def api_estado():
     try:
         await ciclo_autonomo_nuvem(forcar_agora=False)
