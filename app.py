@@ -619,49 +619,17 @@ def _proximo_arquivo_aleatorio_sem_repeticao_imediata() -> Path | None:
     arquivos = listar_arquivos_monitor()
     if not arquivos:
         return None
-    fila = STATE.get("fila_aleatoria", [])
-    ultimo = STATE.get("ultimo_arquivo", "")
-    if not fila:
-        fila = [str(p) for p in arquivos]
-        random.shuffle(fila)
-        if len(fila) > 1 and fila[0] == ultimo:
-            fila[0], fila[-1] = fila[-1], fila[0]
-    escolhido_str = fila.pop(0)
-    STATE["fila_aleatoria"] = fila
-    STATE["ultimo_arquivo"] = escolhido_str
-    return Path(escolhido_str)
-
-
-STATE = {
-    "ultima_ciclo": 0.0,
-    "ciclo_num": 0,
-    "fila_aleatoria": [],
-    "ultimo_arquivo": "",
-    "ultima_ocorrencia": None
-}
-
-
-async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
-    agora_ts = time.time()
-    if not forcar_agora and (agora_ts - float(STATE.get("ultima_ciclo") or 0.0)) < INTERVALO_SEG:
-        return
-    arq = _proximo_arquivo_aleatorio_sem_repeticao_imediata()
-    if arq is None:
-        return
-    STATE["ciclo_num"] = int(STATE.get("ciclo_num") or 0) + 1
-    ciclo_num = STATE["ciclo_num"]
-    perfil = _perfil_para_arquivo(arq)
-    img_b64 = _preparar_imagem_evidencia(
-        arq,
-        perfil.get("rotulo_alvo", arq.name),
-        perfil.get("local", ""),
-        perfil.get("cor_destaque", (239, 68, 68))
-    )
-    perfil = _refinar_com_gemini_se_houver_chave(img_b64, perfil)
-    oc = _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_num, img_b64)
-    STATE["ultima_ocorrencia"] = oc
-    STATE["ultima_ciclo"] = time.time()
-
+    if len(arquivos) == 1:
+        return arquivos[0]
+    ultima = ""
+    try:
+        ocs = carregar_ocorrencias_db()
+        if ocs:
+            ultima = str(ocs[0].get("arquivo_origem", "") or "")
+    except Exception:
+        ultima = ""
+    opcoes = [a for a in arquivos if a.name != ultima] or arquivos
+    return random.choice(opcoes)
 
 def _montar_texto_relatorio_txt() -> str:
     agora = agora_br().strftime("%d/%m/%Y %H:%M:%S")
