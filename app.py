@@ -187,10 +187,10 @@ PERFIS_IMAGENS_MONITOR = {
         "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 3 AP 1605"
     },
     "pet_xixi_07.jpg": {
-        "camera_id": "CAM-T6-0924",
-        "local": "Passeio central e canteiro de flores — Torre 6 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "camera_id": "CAM-T6-EL02",
+        "local": "Elevador da Torre 6 — Torre 6 (Residencial Gamaggiore, 7 torres / 20 andares)",
         "categoria": "PET_DEJETO_LIQUIDO",
-        "resumo": "Pet captado no passeio central junto a canteiro de flores com indicio ilustrativo de miccao (xixi) em area comum.",
+        "resumo": "Pet captado realizando miccao (xixi) no interior do elevador da Torre 6 (registro ilustrativo de demonstracao).",
         "unidade": "TORRE 6 - AP 2001",
         "responsavel": "BEATRIZ COSTA (PROP.) | CONDUTOR NO FLAGRANTE: BEATRIZ COSTA",
         "dejeto_pet_detectado": True,
@@ -255,7 +255,7 @@ def iniciar_db():
                 ("PET", "PET MURETA / CORREDOR", "TORRE 7 - AP 1104", "FERNANDA LIMA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
                 ("PET", "PET PRACA INTERNA", "TORRE 1 - AP 1701", "EDUARDO ROCHA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
                 ("PET", "PET FAIXA GRAMA", "TORRE 4 - AP 0302", "CAMILA AZEVEDO", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
-                ("PET", "PET PASSEIO CENTRAL", "TORRE 6 - AP 2001", "BEATRIZ COSTA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
+                ("PET", "PET ELEVADOR TORRE 6", "TORRE 6 - AP 2001", "BEATRIZ COSTA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
             ]
             conn.executemany(
                 "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?, ?, ?, ?, ?)",
