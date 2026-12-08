@@ -821,24 +821,27 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     return None
 
 async def api_estado():
-    await ciclo_autonomo_nuvem(forcar_agora=False)
-    ocorrencias = carregar_ocorrencias_db()
-    cadastros = listar_cadastros()
-    arquivos = listar_arquivos_monitor()
-    decorrido = time.time() - float(STATE.get("ultima_ciclo") or time.time())
-    prox_seg = max(0, int(INTERVALO_SEG - decorrido))
-    return JSONResponse({
-        "ok": True,
-        "modo_demonstracao": True,
-        "aviso_demonstracao": AVISO_DEMONSTRACAO,
-        "intervalo_seg": INTERVALO_SEG,
-        "ciclo_num": STATE.get("ciclo_num", 0),
-        "prox_ciclo_seg": prox_seg,
-        "total_imagens": len(arquivos),
-        "imagens_disponiveis": [p.name for p in arquivos],
-        "ocorrencias": ocorrencias,
-        "cadastros": cadastros
-    })
+    try:
+        await ciclo_autonomo_nuvem(forcar_agora=False)
+        ocorrencias = carregar_ocorrencias_db()
+        cadastros = listar_cadastros()
+        arquivos = listar_arquivos_monitor()
+        decorrido = time.time() - float(STATE.get("ultima_ciclo") or time.time())
+        prox_seg = max(0, int(INTERVALO_SEG - decorrido))
+        return JSONResponse({
+            "ok": True,
+            "modo_demonstracao": True,
+            "aviso_demonstracao": AVISO_DEMONSTRACAO,
+            "intervalo_seg": INTERVALO_SEG,
+            "ciclo_num": STATE.get("ciclo_num", 0),
+            "prox_ciclo_seg": prox_seg,
+            "total_imagens": len(arquivos),
+            "imagens_disponiveis": [p.name for p in arquivos],
+            "ocorrencias": ocorrencias,
+            "cadastros": cadastros
+        })
+    except Exception as exc:
+        return JSONResponse({"ok": False, "erro": str(exc), "ocorrencias": [], "cadastros": []}, status_code=200)
 
 
 @app.post("/api/executar-agora")
