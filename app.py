@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import base64
 import json
 import os
@@ -345,6 +345,13 @@ PERFIS_IMAGENS_MONITOR = {
         "selo_curto": "PATINS 18KM/H (MAX 6/10)",
         "banner_demo": "DEMO IA: PATINS ALTA VELOCIDADE ? TORRE 7 AP 0702",
     },
+}
+
+STATE = {
+    "ciclo_num": 0,
+    "ultima_ciclo": 0.0,
+    "intervalo_seg": 120,
+    "ultimo_arquivo": "",
 }
 
 app = FastAPI(title="GUARDIAO CONDOMINIOS NUVEM — RESIDENCIAL GAMAGGIORE (7 TORRES / 20 ANDARES)")
@@ -809,12 +816,6 @@ setInterval(atualizar, 3000);
 
 
 @app.get("/api/estado")
-STATE = {
-    "ciclo_num": 0,
-    "ultima_ciclo": 0.0,
-    "intervalo_seg": 120,
-    "ultimo_arquivo": "",
-}
 
 async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     return None
