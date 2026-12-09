@@ -846,6 +846,10 @@ async def home():
 <script>
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 window.__ocSelecionadaId = "";
+function selecionarOc(id) {
+  window.__ocSelecionadaId = id || "";
+  atualizar();
+}
 async function atualizar() {
   try {
     const r = await fetch("/api/estado", {cache: "no-store"});
@@ -896,7 +900,7 @@ async function atualizar() {
         const cls = ris === "ALTO" ? "alto" : "medio";
         const sel = (o.id && o.id === window.__ocSelecionadaId) ? "border:2px solid #38bdf8;border-radius:8px;padding:10px;margin:8px 0;" : "cursor:pointer;";
         const imgSrc = o.imagem_b64 ? ("data:image/jpeg;base64," + o.imagem_b64) : "";
-        return "<div class='item' style='" + sel + "' onclick=\"window.__ocSelecionadaId='" + esc(o.id || "") + "';atualizar();\">" +
+        return "<div class='item' data-id='" + esc(o.id || "") + "' style='" + sel + "' onclick='selecionarOc(this.dataset.id)'>" +
           "<span class='badge " + cls + "'>" + esc(ris) + "</span> <b>Ocorrencia " + esc(o.id || "") + "</b>" +
           "<div class='meta'>" + esc(o.data_hora || o.iso_dt || "") + " | Img: " + esc(o.arquivo_origem || "") + "</div>" +
           "<div><b>Local:</b> " + esc(o.local || "") + " (" + esc(o.camera_id || "") + ")</div>" +
@@ -1225,7 +1229,11 @@ def garantir_captura_inicial():
         STATE = {}
     try:
         iniciar_db()
-        ocs = carregar_ocorrencias_db()
+        ocs = [
+            o for o in carregar_ocorrencias_db()
+            if str(o.get("nivel_risco", "")).upper() != "BAIXO"
+            and any(k in f"{o.get('categoria','')} {o.get('arquivo_origem','')}".upper() for k in ("PET", "COCO", "XIXI", "VEICULO", "ACIDENTE", "VELOCIDADE"))
+        ]
         if ocs:
             if not STATE.get("ultima_ciclo"):
                 STATE["ultima_ciclo"] = time.time()
