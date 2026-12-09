@@ -996,7 +996,7 @@ async def _loop_autonomo_3min():
         await _rodar_ciclo_seguro()
 @app.on_event("startup")
 async def _on_startup():
-    asyncio.create_task(loop_nuvem())
+    asyncio.create_task(_loop_autonomo_3min())
 
 
 def _keepalive():
