@@ -777,7 +777,7 @@ async def _loop_autonomo_3min():
 
 @app.on_event("startup")
 async def _iniciar_loop_autonomo():
-    global _LOOP_TASK
+    global _LOOP_TASK, STATE
     if not isinstance(STATE, dict):
         STATE = {}
     if float(STATE.get("ultima_ciclo") or 0.0) == 0.0:
