@@ -990,31 +990,31 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     global STATE
     if not isinstance(STATE, dict):
         STATE = {}
-    _ULTIMO_ERRO_LOOP = ""
-    intervalo = 180
-    agora = time.time()
-    ultima = float(STATE.get("ultima_ciclo") or 0.0)
-    if not forcar_agora and ultima > 0 and (agora - ultima) < intervalo:
-        return None
-    if forcar_agora and ultima > 0 and (agora - ultima) < 15:
-        return None
-    arq = _proximo_arquivo_aleatorio_sem_repeticao_imediata()
-    if arq is None:
-        return None
-    perfil = _perfil_para_arquivo(arq)
-    img_b64 = _preparar_imagem_evidencia(
-    arq,
-    perfil.get("rotulo_alvo", "OCORRENCIA"),
-    perfil.get("local", "AREA COMUM"),
-    perfil.get("cor_destaque", (220, 50, 50)),
-    )
-    if not ("patins" in arq.name.lower() or "skate" in arq.name.lower()):
-    perfil = _refinar_com_gemini_se_houver_chave(img_b64, perfil)
-    ciclo_atual = int(STATE.get("ciclo_num") or 0) + 1
-    STATE["ultima_ciclo"] = agora
-    STATE["ciclo_num"] = ciclo_atual
-    oc = _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_atual, img_b64)
-    return oc
+        _ULTIMO_ERRO_LOOP = ""
+        intervalo = 180
+        agora = time.time()
+        ultima = float(STATE.get("ultima_ciclo") or 0.0)
+        if not forcar_agora and ultima > 0 and (agora - ultima) < intervalo:
+            return None
+            if forcar_agora and ultima > 0 and (agora - ultima) < 15:
+                return None
+                arq = _proximo_arquivo_aleatorio_sem_repeticao_imediata()
+                if arq is None:
+                    return None
+                    perfil = _perfil_para_arquivo(arq)
+                    img_b64 = _preparar_imagem_evidencia(
+                    arq,
+                    perfil.get("rotulo_alvo", "OCORRENCIA"),
+                    perfil.get("local", "AREA COMUM"),
+                    perfil.get("cor_destaque", (220, 50, 50)),
+                    )
+                    if not ("patins" in arq.name.lower() or "skate" in arq.name.lower()):
+                        perfil = _refinar_com_gemini_se_houver_chave(img_b64, perfil)
+                        ciclo_atual = int(STATE.get("ciclo_num") or 0) + 1
+                        STATE["ultima_ciclo"] = agora
+                        STATE["ciclo_num"] = ciclo_atual
+                        oc = _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_atual, img_b64)
+                        return oc
 
 async def _rodar_ciclo_seguro():
     global _ULTIMO_ERRO_LOOP
