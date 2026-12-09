@@ -380,22 +380,20 @@ def cruzar_com_cadastro(unidade_sugerida: str, responsavel_sugerido: str, catego
 
 
 def listar_arquivos_monitor() -> list[Path]:
-    if not MONITOR_DIR.exists():
-        return []
-    bloqueados = {
-        "mobilidade_hoverboard_01.jpg",
-        "mobilidade_monociclo_01.jpg",
-        "mobilidade_patinete_01.jpg",
-        "mobilidade_patins_01.jpg",
-        "mobilidade_skate_01.jpg",
-    }
-    return [
-        p for p in sorted(MONITOR_DIR.iterdir())
-        if p.is_file()
-        and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
-        and p.name.lower() not in bloqueados
-    ]
-
+    candidatos = []
+    if "MONITOR_DIR" in globals() and isinstance(MONITOR_DIR, Path) and MONITOR_DIR.exists():
+        candidatos.append(MONITOR_DIR)
+    base_dir = Path(__file__).resolve().parent / "IMAGENS_MONITOR"
+    if base_dir.exists() and base_dir not in candidatos:
+        candidatos.append(base_dir)
+    for d in candidatos:
+        arqs = [
+            p for p in sorted(d.iterdir())
+            if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+        ]
+        if arqs:
+            return arqs
+    return []
 
 def _perfil_para_arquivo(arquivo_path: Path) -> dict:
     nome = arquivo_path.name
@@ -775,7 +773,7 @@ setInterval(atualizar, 3000);
     return HTMLResponse(content=html)
 
 
-async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
+async async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     global STATE
     if not isinstance(STATE, dict):
         STATE = {}
@@ -833,6 +831,27 @@ async def _iniciar_loop_autonomo():
         await _rodar_ciclo_seguro()
     if _LOOP_TASK is None or _LOOP_TASK.done():
         _LOOP_TASK = asyncio.create_task(_loop_autonomo_3min())
+
+def calcular_quadro_eficiencia(ocorrencias: list) -> dict:
+    ocs = ocorrencias if isinstance(ocorrencias, list) else []
+    total = len(ocs)
+    alto = sum(1 for o in ocs if str(o.get("nivel_risco", "")).upper() in {"ALTO", "ALTO RISCO", "CRITICO", "CR?TICO"})
+    medio = sum(1 for o in ocs if str(o.get("nivel_risco", "")).upper() in {"MEDIO", "M?DIO", "MEDIO RISCO", "M?DIO RISCO"})
+    vel = sum(
+        1 for o in ocs
+        if "veloc" in (str(o.get("resumo", "")) + " " + str(o.get("categoria", "")) + " " + str(o.get("rotulo_alvo", ""))).lower()
+    )
+    por_cat = {}
+    for o in ocs:
+        cat = str(o.get("categoria") or o.get("rotulo_alvo") or "Geral").strip() or "Geral"
+        por_cat[cat] = por_cat.get(cat, 0) + 1
+    return {
+        "total_ocorrencias": total,
+        "alto_risco": alto,
+        "medio_risco": medio,
+        "excesso_velocidade": vel,
+        "por_categoria": por_cat,
+    }
 
 @app.get("/api/estado")
 async def api_estado():
