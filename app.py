@@ -625,7 +625,7 @@ async def home():
 </head>
 <body>
   <div class="banner-demo">
-    <strong>AVISO DE DEMONSTRACAO — RESIDENCIAL GAMAGGIORE (7 TORRES DE 20 ANDARES):</strong> As imagens exibidas sao ilustrativas de demonstracao e as associacoes a unidades/moradores/condutores sao ilustrativas apenas para demonstrar como o sistema vincula ocorrencias a cadastros. <strong>Nenhuma camera real do condominio esta conectada neste momento</strong>; conexoes reais so ocorrerao apos autorizacao formal. Ciclo automatico configurado a cada <strong>2 minutos (120s)</strong> com sorteio aleatorio sem repeticao imediata entre todas as imagens disponiveis.
+    <strong>AVISO DE DEMONSTRACAO — RESIDENCIAL GAMAGGIORE (7 TORRES DE 20 ANDARES):</strong> As imagens exibidas sao ilustrativas de demonstracao e as associacoes a unidades/moradores/condutores sao ilustrativas apenas para demonstrar como o sistema vincula ocorrencias a cadastros. <strong>Nenhuma camera real do condominio esta conectada neste momento</strong>; conexoes reais so ocorrerao apos autorizacao formal. Ciclo automatico configurado a cada <strong>3 minutos (180s)</strong> com sorteio aleatorio sem repeticao imediata entre todas as imagens disponiveis.
   </div>
   <div class="topo">
     <div>
@@ -778,47 +778,18 @@ async def _loop_autonomo_3min():
 @app.on_event("startup")
 async def _iniciar_loop_autonomo():
     global _LOOP_TASK
-    await _rodar_ciclo_seguro()
+    if not isinstance(STATE, dict):
+        STATE = {}
+    if float(STATE.get("ultima_ciclo") or 0.0) == 0.0:
+        await _rodar_ciclo_seguro()
     if _LOOP_TASK is None or _LOOP_TASK.done():
         _LOOP_TASK = asyncio.create_task(_loop_autonomo_3min())
-
-def calcular_quadro_eficiencia(ocorrencias: list[dict]) -> dict:
-    total = len(ocorrencias)
-    alto = sum(1 for o in ocorrencias if str(o.get("nivel_risco", "")).upper() == "ALTO")
-    medio = sum(1 for o in ocorrencias if str(o.get("nivel_risco", "")).upper() == "MEDIO")
-    por_cat = {}
-    por_torre = {}
-    excesso_vel = 0
-    for o in ocorrencias:
-        cat = str(o.get("categoria") or "OUTROS")
-        por_cat[cat] = por_cat.get(cat, 0) + 1
-        unid = str(o.get("unidade") or "")
-        m_t = re.search(r"(TORRE\s*\d+)", unid.upper())
-        torre = m_t.group(1) if m_t else "GERAL"
-        por_torre[torre] = por_torre.get(torre, 0) + 1
-        vel = o.get("velocidade_estimada_kmh")
-        lim = o.get("limite_geral_mobilidade_kmh", 10.0)
-        if vel is not None:
-            try:
-                if float(vel) > float(lim):
-                    excesso_vel += 1
-            except Exception:
-                pass
-    taxa_alerta = round((alto / total) * 100, 1) if total else 0.0
-    return {
-        "total_ocorrencias": total,
-        "risco_alto": alto,
-        "risco_medio": medio,
-        "taxa_risco_alto_pct": taxa_alerta,
-        "excesso_velocidade": excesso_vel,
-        "por_categoria": por_cat,
-        "por_torre": dict(sorted(por_torre.items())),
-    }
 
 @app.get("/api/estado")
 async def api_estado():
     try:
-        await ciclo_autonomo_nuvem(forcar_agora=False)
+        _forcar_inicial = float(STATE.get("ultima_ciclo") or 0.0) == 0.0
+        await ciclo_autonomo_nuvem(forcar_agora=_forcar_inicial)
         ocorrencias = carregar_ocorrencias_db()
         cadastros = listar_cadastros()
         arquivos = listar_arquivos_monitor()
@@ -873,15 +844,15 @@ async def relatorio_administracao_txt():
 
 async def loop_nuvem():
     iniciar_db()
-    if len(carregar_ocorrencias_db()) == 0:
-        STATE["ultima_ciclo"] = 0.0
-        await ciclo_autonomo_nuvem(forcar_agora=True)
+    STATE["ultima_ciclo"] = 0.0
+    await ciclo_autonomo_nuvem(forcar_agora=True)
     else:
         STATE["ultima_ciclo"] = time.time()
     while True:
         await asyncio.sleep(3)
         try:
-            await ciclo_autonomo_nuvem(forcar_agora=False)
+            _forcar_inicial = float(STATE.get("ultima_ciclo") or 0.0) == 0.0
+        await ciclo_autonomo_nuvem(forcar_agora=_forcar_inicial)
         except Exception as exc:
             print(f"[COND-NUVEM] Aviso no ciclo autonomo: {exc}", flush=True)
 
