@@ -23,7 +23,7 @@ TZ_BR = ZoneInfo("America/Sao_Paulo")
 BASE_DIR = Path(__file__).resolve().parent
 MONITOR_DIR = BASE_DIR / "IMAGENS_MONITOR"
 DB_PATH = BASE_DIR / "condominio_dados.db"
-INTERVALO_SEG = 120
+INTERVALO_SEG = 180
 TOTAL_CAMERAS_CONDOMINIO = 1240
 TOTAL_TORRES_GAMAGGIORE = 7
 ANDARES_POR_TORRE = 20
@@ -67,264 +67,168 @@ AVISO_DEMONSTRACAO = (
 PERFIS_IMAGENS_MONITOR = {
     "pet_coco_01.jpg": {
         "camera_id": "CAM-T3-0104",
-        "local": "Area externa e estacionamento lateral — Torre 3 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "local": "Area externa e estacionamento lateral - Torre 3 (Residencial Gamaggiore, 7 torres / 20 andares)",
         "categoria": "PET_DEJETO_COCO",
-        "resumo": "Cao branco e marrom de porte medio captado em area externa e estacionamento lateral com indicio de dejeto (coco) sem recolhimento imediato.",
+        "resumo": "Cao branco e marrom de porte medio em area externa e estacionamento lateral com indicio de dejeto solido sem recolhimento imediato.",
         "unidade": "TORRE 3 - AP 1605",
-        "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR NO FLAGRANTE: RAISSA RIBEIRO DINIZ",
+        "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | RESPONSAVEL PET: RAISSA RIBEIRO DINIZ",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": False,
         "coco_ou_fezes_detectado": True,
         "nivel_risco": "ALTO",
         "cor_fundo": (22, 58, 36),
         "cor_destaque": (239, 68, 68),
-        "rotulo_alvo": "DEMO IA: CAO BRANCO/MARROM + DEJETO — TORRE 3 AP 1605"
+        "rotulo_alvo": "DEMO IA: CAO BRANCO/MARROM - DEJETO SOLIDO - TORRE 3 AP 1605"
     },
     "pet_coco_02.jpg": {
         "camera_id": "CAM-T1-0208",
-        "local": "Gramado junto a Torre 1 — Residencial Gamaggiore (7 torres / 20 andares)",
+        "local": "Gramado junto a Torre 1 - Residencial Gamaggiore (7 torres / 20 andares)",
         "categoria": "PET_DEJETO_COCO",
-        "resumo": "Cao pequeno bege/creme captado no gramado com registro ilustrativo de dejeto (coco) para demonstracao de alerta a administracao.",
+        "resumo": "Cao pequeno bege/creme no gramado com registro ilustrativo de dejeto solido em area comum.",
         "unidade": "TORRE 1 - AP 0802",
-        "responsavel": "LUCAS MENDES (PROP.) | CONDUTOR NO FLAGRANTE: LUCAS MENDES",
+        "responsavel": "LUCAS MENDES (PROP.) | RESPONSAVEL PET: LUCAS MENDES",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": False,
         "coco_ou_fezes_detectado": True,
         "nivel_risco": "ALTO",
         "cor_fundo": (24, 54, 42),
         "cor_destaque": (239, 68, 68),
-        "rotulo_alvo": "DEMO IA: CAO PEQUENO BEGE/CREME + DEJETO — TORRE 1 AP 0802"
+        "rotulo_alvo": "DEMO IA: CAO PEQUENO BEGE/CREME - DEJETO SOLIDO - TORRE 1 AP 0802"
     },
     "pet_coco_03.jpg": {
         "camera_id": "CAM-T4-0215",
-        "local": "Calcada e borda de gramado — Torre 4 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "local": "Calcada e borda de gramado - Torre 4 (Residencial Gamaggiore, 7 torres / 20 andares)",
         "categoria": "PET_DEJETO_COCO",
-        "resumo": "Cao pequeno bege/creme captado na calcada e borda de gramado com ocorrencia ilustrativa de dejeto (coco) em area de passagem.",
+        "resumo": "Cao pequeno bege/creme na calcada e borda de gramado com indicio ilustrativo de dejeto solido em area de passagem.",
         "unidade": "TORRE 4 - AP 1204",
-        "responsavel": "MARIANA SOUZA (PROP.) | CONDUTOR NO FLAGRANTE: MARIANA SOUZA",
+        "responsavel": "MARIANA SOUZA (PROP.) | RESPONSAVEL PET: MARIANA SOUZA",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": False,
         "coco_ou_fezes_detectado": True,
         "nivel_risco": "ALTO",
         "cor_fundo": (28, 48, 64),
         "cor_destaque": (239, 68, 68),
-        "rotulo_alvo": "DEMO IA: CAO PEQUENO BEGE/CREME + DEJETO — TORRE 4 AP 1204"
+        "rotulo_alvo": "DEMO IA: CAO PEQUENO BEGE - DEJETO SOLIDO - TORRE 4 AP 1204"
     },
     "pet_coco_04.jpg": {
         "camera_id": "CAM-T2-0311",
-        "local": "Jardim interno e passeio pavimentado — Torre 2 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "local": "Jardim interno e passeio pavimentado - Torre 2 (Residencial Gamaggiore, 7 torres / 20 andares)",
         "categoria": "PET_DEJETO_COCO",
-        "resumo": "Pet captado em jardim interno e passeio pavimentado com registro ilustrativo de dejeto solido em area comum.",
+        "resumo": "Pet em jardim interno e passeio pavimentado com indicio ilustrativo de dejeto solido em area comum.",
         "unidade": "TORRE 2 - AP 1901",
-        "responsavel": "CARLOS HENRIQUE (PROP.) | CONDUTOR NO FLAGRANTE: CARLOS HENRIQUE",
+        "responsavel": "CARLOS HENRIQUE (PROP.) | RESPONSAVEL PET: CARLOS HENRIQUE",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": False,
         "coco_ou_fezes_detectado": True,
         "nivel_risco": "ALTO",
-        "cor_fundo": (45, 32, 66),
+        "cor_fundo": (32, 46, 58),
         "cor_destaque": (239, 68, 68),
-        "rotulo_alvo": "DEMO IA: DEJETO PET — TORRE 2 AP 1901"
+        "rotulo_alvo": "DEMO IA: PET JARDIM/PASSEIO - DEJETO SOLIDO - TORRE 2 AP 1901"
     },
     "pet_xixi_01.jpg": {
         "camera_id": "CAM-T5-0402",
-        "local": "Area ajardinada e canteiro externo — Torre 5 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "local": "Area ajardinada e canteiro externo - Torre 5 (Residencial Gamaggiore, 7 torres / 20 andares)",
         "categoria": "PET_DEJETO_LIQUIDO",
-        "resumo": "Pet captado em area ajardinada e canteiro externo com indicio ilustrativo de miccao (xixi) em area de uso coletivo.",
+        "resumo": "Pet em area ajardinada e canteiro externo com indicio ilustrativo de miccao em area de uso coletivo.",
         "unidade": "TORRE 5 - AP 0503",
-        "responsavel": "PATRICIA ALMEIDA (PROP.) | CONDUTOR NO FLAGRANTE: PATRICIA ALMEIDA",
+        "responsavel": "PATRICIA ALMEIDA (PROP.) | RESPONSAVEL PET: PATRICIA ALMEIDA",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": True,
         "coco_ou_fezes_detectado": False,
         "nivel_risco": "MEDIO",
         "cor_fundo": (24, 46, 72),
         "cor_destaque": (245, 158, 11),
-        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 5 AP 0503"
+        "rotulo_alvo": "DEMO IA: PET CANTEIRO/GRAMADO - MICCAO - TORRE 5 AP 0503"
     },
     "pet_xixi_02.jpg": {
         "camera_id": "CAM-T6-0419",
-        "local": "Gramado lateral e acesso de pedestres — Torre 6 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "local": "Gramado lateral e acesso de pedestres - Torre 6 (Residencial Gamaggiore, 7 torres / 20 andares)",
         "categoria": "PET_DEJETO_LIQUIDO",
-        "resumo": "Pet captado proximo a gramado lateral e acesso de pedestres com registro ilustrativo de miccao (xixi) durante passeio.",
+        "resumo": "Pet proximo a gramado lateral e acesso de pedestres com indicio ilustrativo de miccao durante passeio.",
         "unidade": "TORRE 6 - AP 1402",
-        "responsavel": "RAFAEL NOGUEIRA (PROP.) | CONDUTOR NO FLAGRANTE: RAFAEL NOGUEIRA",
+        "responsavel": "RAFAEL NOGUEIRA (PROP.) | RESPONSAVEL PET: RAFAEL NOGUEIRA",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": True,
         "coco_ou_fezes_detectado": False,
         "nivel_risco": "MEDIO",
         "cor_fundo": (24, 46, 72),
         "cor_destaque": (245, 158, 11),
-        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 6 AP 1402"
+        "rotulo_alvo": "DEMO IA: PET PASSEIO/GRAMADO - MICCAO - TORRE 6 AP 1402"
     },
     "pet_xixi_03.jpg": {
         "camera_id": "CAM-T7-0507",
-        "local": "Calcada e mureta de jardim — Torre 7 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "local": "Calcada e mureta de jardim - Torre 7 (Residencial Gamaggiore, 7 torres / 20 andares)",
         "categoria": "PET_DEJETO_LIQUIDO",
-        "resumo": "Pet captado junto a calcada e mureta de jardim com indicio ilustrativo de miccao (xixi) em area comum.",
+        "resumo": "Pet junto a calcada e mureta de jardim com indicio ilustrativo de miccao em area comum.",
         "unidade": "TORRE 7 - AP 1104",
-        "responsavel": "FERNANDA LIMA (PROP.) | CONDUTOR NO FLAGRANTE: FERNANDA LIMA",
+        "responsavel": "FERNANDA LIMA (PROP.) | RESPONSAVEL PET: FERNANDA LIMA",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": True,
         "coco_ou_fezes_detectado": False,
         "nivel_risco": "MEDIO",
         "cor_fundo": (24, 46, 72),
         "cor_destaque": (245, 158, 11),
-        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 7 AP 1104"
+        "rotulo_alvo": "DEMO IA: PET MURETA/CALCADA - MICCAO - TORRE 7 AP 1104"
     },
     "pet_xixi_04.jpg": {
         "camera_id": "CAM-T1-0612",
-        "local": "Praca interna e area verde — Torre 1 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "local": "Praca interna e area verde - Torre 1 (Residencial Gamaggiore, 7 torres / 20 andares)",
         "categoria": "PET_DEJETO_LIQUIDO",
-        "resumo": "Pet captado em praca interna e area verde com registro ilustrativo de miccao (xixi) em ponto de circulacao de moradores.",
+        "resumo": "Pet em praca interna e area verde com indicio ilustrativo de miccao em ponto de circulacao de moradores.",
         "unidade": "TORRE 1 - AP 1701",
-        "responsavel": "EDUARDO ROCHA (PROP.) | CONDUTOR NO FLAGRANTE: EDUARDO ROCHA",
+        "responsavel": "EDUARDO ROCHA (PROP.) | RESPONSAVEL PET: EDUARDO ROCHA",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": True,
         "coco_ou_fezes_detectado": False,
         "nivel_risco": "MEDIO",
         "cor_fundo": (24, 46, 72),
         "cor_destaque": (245, 158, 11),
-        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 1 AP 1701"
+        "rotulo_alvo": "DEMO IA: PET PRACA INTERNA - MICCAO - TORRE 1 AP 1701"
     },
     "pet_xixi_05.jpg": {
         "camera_id": "CAM-T4-0703",
-        "local": "Corredor externo e faixa de grama — Torre 4 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "local": "Corredor externo e faixa de grama - Torre 4 (Residencial Gamaggiore, 7 torres / 20 andares)",
         "categoria": "PET_DEJETO_LIQUIDO",
-        "resumo": "Pet captado em corredor externo junto a faixa de grama com indicio ilustrativo de miccao (xixi) em area compartilhada.",
+        "resumo": "Pet em corredor externo junto a faixa de grama com indicio ilustrativo de miccao em area compartilhada.",
         "unidade": "TORRE 4 - AP 0302",
-        "responsavel": "CAMILA AZEVEDO (PROP.) | CONDUTOR NO FLAGRANTE: CAMILA AZEVEDO",
+        "responsavel": "CAMILA AZEVEDO (PROP.) | RESPONSAVEL PET: CAMILA AZEVEDO",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": True,
         "coco_ou_fezes_detectado": False,
         "nivel_risco": "MEDIO",
         "cor_fundo": (24, 46, 72),
         "cor_destaque": (245, 158, 11),
-        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 4 AP 0302"
+        "rotulo_alvo": "DEMO IA: PET FAIXA GRAMA - MICCAO - TORRE 4 AP 0302"
     },
     "pet_xixi_06.jpg": {
         "camera_id": "CAM-T3-0819",
-        "local": "Area verde proxima ao estacionamento — Torre 3 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "local": "Area verde proxima ao estacionamento - Torre 3 (Residencial Gamaggiore, 7 torres / 20 andares)",
         "categoria": "PET_DEJETO_LIQUIDO",
-        "resumo": "Pet captado em area verde proxima ao estacionamento com registro ilustrativo de miccao (xixi) em borda de via interna.",
+        "resumo": "Pet em area verde proxima ao estacionamento com indicio ilustrativo de miccao em borda de via interna.",
         "unidade": "TORRE 3 - AP 1605",
-        "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR NO FLAGRANTE: RAISSA RIBEIRO DINIZ",
+        "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | RESPONSAVEL PET: RAISSA RIBEIRO DINIZ",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": True,
         "coco_ou_fezes_detectado": False,
         "nivel_risco": "MEDIO",
         "cor_fundo": (24, 46, 72),
         "cor_destaque": (245, 158, 11),
-        "rotulo_alvo": "DEMO IA: INDICACAO DE MICCAO (XIXI) — TORRE 3 AP 1605"
+        "rotulo_alvo": "DEMO IA: PET AREA VERDE - MICCAO - TORRE 3 AP 1605"
     },
     "pet_xixi_07.jpg": {
         "camera_id": "CAM-T6-EL02",
-        "local": "Elevador da Torre 6 ? Residencial Gamaggiore (7 torres / 20 andares)",
+        "local": "Elevador da Torre 6 - Residencial Gamaggiore (7 torres / 20 andares)",
         "categoria": "PET_DEJETO_LIQUIDO",
-        "resumo": "Pet captado realizando miccao (xixi) no interior do elevador da Torre 6 (registro ilustrativo de demonstracao).",
+        "resumo": "Pet realizando miccao no interior do elevador da Torre 6 (registro ilustrativo de demonstracao).",
         "unidade": "TORRE 6 - AP 2001",
-        "responsavel": "BEATRIZ COSTA (PROP.) | CONDUTOR NO FLAGRANTE: BEATRIZ COSTA",
+        "responsavel": "BEATRIZ COSTA (PROP.) | RESPONSAVEL PET: BEATRIZ COSTA",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": True,
         "coco_ou_fezes_detectado": False,
         "nivel_risco": "MEDIO",
         "cor_fundo": (24, 46, 72),
         "cor_destaque": (245, 158, 11),
-        "selo_curto": "PET ELEVADOR TORRE 6",
-        "banner_demo": "DEMO IA: XIXI NO ELEVADOR ? TORRE 6 AP 2001",
-    },
-    "mobilidade_skate_01.jpg": {
-        "camera_id": "CAM-T1-0118",
-        "local": "Praca interna e circulacao de pedestres ? Torre 1 (Residencial Gamaggiore, 7 torres / 20 andares; carros max 20 km/h)",
-        "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-        "resumo": "Skate em velocidade incompativel (22 km/h; teto Gamaggiore: 6 km/h pedestres / 10 km/h geral, carros max 20 km/h) proximo a idosos, criancas e bancos com risco de abalroamento.",
-        "unidade": "TORRE 1 - AP 1202",
-        "responsavel": "LUCAS MENDES (PROP.) | CONDUTOR NO FLAGRANTE: LUCAS MENDES",
-        "velocidade_estimada_kmh": 22.0,
-        "limite_area_kmh": 6.0,
-        "limite_geral_mobilidade_kmh": 10.0,
-        "limite_carros_kmh": 20.0,
-        "tipo_veiculo_leve": "SKATE / LONGBOARD",
-        "risco_abalroamento": True,
-        "nivel_risco": "ALTO",
-        "cor_fundo": (42, 24, 28),
-        "cor_destaque": (239, 68, 68),
-        "selo_curto": "SKATE 22KM/H (MAX 6/10)",
-        "banner_demo": "DEMO IA: SKATE ALTA VELOCIDADE ? TORRE 1 AP 1202",
-    },
-    "mobilidade_patinete_01.jpg": {
-        "camera_id": "CAM-T5-0309",
-        "local": "Corredor de acesso e proximidade de garagem ? Torre 5 (Residencial Gamaggiore, 7 torres / 20 andares; carros max 20 km/h)",
-        "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-        "resumo": "Patinete em velocidade incompativel (25 km/h; teto Gamaggiore: 6 km/h pedestres / 10 km/h geral, carros max 20 km/h) com risco de abalroamento envolvendo pedestres, veiculos e patrimonio.",
-        "unidade": "TORRE 5 - AP 0904",
-        "responsavel": "PATRICIA ALMEIDA (PROP.) | CONDUTOR NO FLAGRANTE: PATRICIA ALMEIDA",
-        "velocidade_estimada_kmh": 25.0,
-        "limite_area_kmh": 10.0,
-        "limite_geral_mobilidade_kmh": 10.0,
-        "limite_carros_kmh": 20.0,
-        "tipo_veiculo_leve": "PATINETE / PATINETE ELETRICO",
-        "risco_abalroamento": True,
-        "nivel_risco": "ALTO",
-        "cor_fundo": (42, 24, 28),
-        "cor_destaque": (239, 68, 68),
-        "selo_curto": "PATINETE 25KM/H (MAX 6/10)",
-        "banner_demo": "DEMO IA: PATINETE ALTA VELOCIDADE ? TORRE 5 AP 0904",
-    },
-    "mobilidade_hoverboard_01.jpg": {
-        "camera_id": "CAM-T4-0507",
-        "local": "Area de convivencia com criancas ? Torre 4 (Residencial Gamaggiore, 7 torres / 20 andares; carros max 20 km/h)",
-        "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-        "resumo": "Hoverboard de 2 rodas paralelas eletrico em velocidade incompativel (16 km/h; teto Gamaggiore: 6 km/h pedestres / 10 km/h geral, carros max 20 km/h) com risco de abalroamento e queda.",
-        "unidade": "TORRE 4 - AP 1501",
-        "responsavel": "MARIANA SOUZA (PROP.) | CONDUTOR NO FLAGRANTE: MARIANA SOUZA",
-        "velocidade_estimada_kmh": 16.0,
-        "limite_area_kmh": 6.0,
-        "limite_geral_mobilidade_kmh": 10.0,
-        "limite_carros_kmh": 20.0,
-        "tipo_veiculo_leve": "HOVERBOARD (2 RODAS PARALELAS ELETRICO)",
-        "risco_abalroamento": True,
-        "nivel_risco": "ALTO",
-        "cor_fundo": (42, 24, 28),
-        "cor_destaque": (239, 68, 68),
-        "selo_curto": "HOVERBOARD 16KM/H (MAX 6/10)",
-        "banner_demo": "DEMO IA: HOVERBOARD ALTA VELOCIDADE ? TORRE 4 AP 1501",
-    },
-    "mobilidade_monociclo_01.jpg": {
-        "camera_id": "CAM-T6-0611",
-        "local": "Via interna e entorno de vagas ? Torre 6 (Residencial Gamaggiore, 7 torres / 20 andares; carros max 20 km/h)",
-        "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-        "resumo": "Monociclo eletrico de 1 roda so em velocidade incompativel (28 km/h; teto Gamaggiore: 6 km/h pedestres / 10 km/h geral, carros max 20 km/h) com risco de abalroamento a pessoas, carros e patrimonio.",
-        "unidade": "TORRE 6 - AP 1803",
-        "responsavel": "RAFAEL NOGUEIRA (PROP.) | CONDUTOR NO FLAGRANTE: RAFAEL NOGUEIRA",
-        "velocidade_estimada_kmh": 28.0,
-        "limite_area_kmh": 10.0,
-        "limite_geral_mobilidade_kmh": 10.0,
-        "limite_carros_kmh": 20.0,
-        "tipo_veiculo_leve": "MONOCICLO ELETRICO (1 RODA SO)",
-        "risco_abalroamento": True,
-        "nivel_risco": "ALTO",
-        "cor_fundo": (42, 24, 28),
-        "cor_destaque": (239, 68, 68),
-        "selo_curto": "MONOCICLO 28KM/H (MAX 6/10)",
-        "banner_demo": "DEMO IA: MONOCICLO ALTA VELOCIDADE ? TORRE 6 AP 1803",
-    },
-    "mobilidade_patins_01.jpg": {
-        "camera_id": "CAM-T7-0208",
-        "local": "Passeio com pedestres e idosos ? Torre 7 (Residencial Gamaggiore, 7 torres / 20 andares; carros max 20 km/h)",
-        "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-        "resumo": "Patins / equipamento leve em velocidade incompativel (18 km/h; teto Gamaggiore: 6 km/h pedestres / 10 km/h geral, carros max 20 km/h) com risco de abalroamento e lesao em pedestres.",
-        "unidade": "TORRE 7 - AP 0702",
-        "responsavel": "FERNANDA LIMA (PROP.) | CONDUTOR NO FLAGRANTE: FERNANDA LIMA",
-        "velocidade_estimada_kmh": 18.0,
-        "limite_area_kmh": 6.0,
-        "limite_geral_mobilidade_kmh": 10.0,
-        "limite_carros_kmh": 20.0,
-        "tipo_veiculo_leve": "PATINS / OUTRO SIMILAR",
-        "risco_abalroamento": True,
-        "nivel_risco": "ALTO",
-        "cor_fundo": (42, 24, 28),
-        "cor_destaque": (239, 68, 68),
-        "selo_curto": "PATINS 18KM/H (MAX 6/10)",
-        "banner_demo": "DEMO IA: PATINS ALTA VELOCIDADE ? TORRE 7 AP 0702",
+        "rotulo_alvo": "DEMO IA: PET ELEVADOR TORRE 6 - MICCAO - TORRE 6 AP 2001"
     },
 }
 
@@ -390,7 +294,7 @@ def iniciar_db():
                 ("PET", "PET ELEVADOR TORRE 6", "TORRE 6 - AP 2001", "BEATRIZ COSTA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
             ]
             conn.executemany(
-                "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?,,,,)",
                 exemplos
             )
             conn.commit()
@@ -419,7 +323,7 @@ def salvar_cadastro(tipo_cadastro: str, identificador: str, unidade: str, respon
     iniciar_db()
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
-            "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?,,,,)",
             (
                 tipo_cadastro.strip().upper(),
                 identificador.strip().upper(),
@@ -435,7 +339,7 @@ def salvar_ocorrencia_db(oc: dict):
     iniciar_db()
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
-            "INSERT OR REPLACE INTO ocorrencias_condominio (id, iso_dt, dados_json) VALUES (?, ?, ?)",
+            "INSERT OR REPLACE INTO ocorrencias_condominio (id, iso_dt, dados_json) VALUES (?,,)",
             (oc["id"], oc.get("iso_dt", ""), json.dumps(oc, ensure_ascii=False))
         )
         conn.commit()
@@ -478,9 +382,18 @@ def cruzar_com_cadastro(unidade_sugerida: str, responsavel_sugerido: str, catego
 def listar_arquivos_monitor() -> list[Path]:
     if not MONITOR_DIR.exists():
         return []
+    bloqueados = {
+        "mobilidade_hoverboard_01.jpg",
+        "mobilidade_monociclo_01.jpg",
+        "mobilidade_patinete_01.jpg",
+        "mobilidade_patins_01.jpg",
+        "mobilidade_skate_01.jpg",
+    }
     return [
         p for p in sorted(MONITOR_DIR.iterdir())
-        if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+        if p.is_file()
+        and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+        and p.name.lower() not in bloqueados
     ]
 
 
@@ -590,7 +503,7 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
     if perfil.get("categoria") == "MOBILIDADE_VELOCIDADE_INCOMPATIVEL" or vel is not None:
         resp_final = f"{resp_base} | CONDUZINDO: {tipo_veic} ({vel} km/h)"
         resumo_curto = (
-            f"CONDUZINDO {tipo_veic} a {vel} km/h (limites: {lim_area} km/h area / {lim_geral} km/h geral; carros {lim_carro} km/h) ? "
+            f"CONDUZINDO {tipo_veic} a {vel} km/h (limites: {lim_area} km/h area / {lim_geral} km/h geral; carros {lim_carro} km/h) - "
             f"{perfil.get('resumo', '').split('.')[0].strip()}."
         )
     else:
@@ -601,9 +514,9 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
         "id": f"OC-{agora.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6].upper()}",
         "iso_dt": agora.isoformat(),
         "data_hora": agora.strftime("%d/%m/%Y %H:%M:%S"),
-        "condominio": "RESIDENCIAL GAMAGGIORE (7 TORRES / 20 ANDARES ? DEMO)",
+        "condominio": "RESIDENCIAL GAMAGGIORE (7 TORRES / 20 ANDARES - DEMO)",
         "camera_id": perfil.get("camera_id", "CAM-DEMO"),
-        "local": perfil.get("local", "Area comum ? Residencial Gamaggiore"),
+        "local": limpar_texto(perfil.get("local", "Area comum - Residencial Gamaggiore")),
         "arquivo_origem": nome_arquivo,
         "ciclo_num": ciclo_num,
         "modo_demonstracao": True,
@@ -638,22 +551,32 @@ def _proximo_arquivo_aleatorio_sem_repeticao_imediata() -> Path | None:
         return None
     if len(arquivos) == 1:
         return arquivos[0]
-    ultima = ""
+    recentes = set()
     try:
         ocs = carregar_ocorrencias_db()
-        if ocs:
-            ultima = str(ocs[0].get("arquivo_origem", "") or "")
+        janela = max(1, min(len(arquivos) - 1, 5))
+        recentes = {str(o.get("arquivo_origem", "") or "") for o in ocs[:janela]}
     except Exception:
+        recentes = set()
+    opcoes = [a for a in arquivos if a.name not in recentes]
+    if not opcoes:
         ultima = ""
-    opcoes = [a for a in arquivos if a.name != ultima] or arquivos
+        try:
+            ocs = carregar_ocorrencias_db()
+            if ocs:
+                ultima = str(ocs[0].get("arquivo_origem", "") or "")
+        except Exception:
+            ultima = ""
+        opcoes = [a for a in arquivos if a.name != ultima] or arquivos
     return random.choice(opcoes)
+
 
 def _montar_texto_relatorio_txt() -> str:
     agora = agora_br().strftime("%d/%m/%Y %H:%M:%S")
     ocs = carregar_ocorrencias_db()
     atual = ocs[0] if ocs else None
     linhas = [
-        "GUARDIAO CONDOMINIOS ? RELATORIO ATUAL (1 OCORRENCIA / 1 IMAGEM A CADA 2 MIN)",
+        "GUARDIAO CONDOMINIOS - RELATORIO ATUAL (1 OCORRENCIA / 1 IMAGEM A CADA 3 MIN)",
         f"CONDOMINIO: RESIDENCIAL GAMAGGIORE | ATUALIZADO: {agora}",
         "-" * 72,
     ]
@@ -695,6 +618,9 @@ async def home():
   .ok { color:#4ade80; font-weight:bold; }
   .meta { color:#94a3b8; font-size:12px; }
   input, select { background:#0b1220; color:#f8fafc; border:1px solid #334155; padding:7px 9px; border-radius:6px; width:100%; box-sizing:border-box; margin-bottom:8px; }
+  .oc-item { background:#111827; border:2px solid #38bdf8; border-left:8px solid #38bdf8; border-radius:10px; padding:14px 16px; margin-bottom:20px; box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+  .oc-item.oc-alt { background:#172033; border-color:#f59e0b; border-left:8px solid #f59e0b; }
+  .oc-divisor { border:0; border-top:2px dashed #475569; margin:16px 0; }
 </style>
 </head>
 <body>
@@ -711,7 +637,11 @@ async def home():
       <a class="btn sec" href="/relatorio-administracao.txt" target="_blank">Abrir / Baixar Relatorio .TXT</a>
     </div>
   </div>
-  <div class="grid">
+  <div id="quadro-eficiencia" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px 14px;margin-bottom:14px;">
+  <div style="font-weight:bold;color:#38bdf8;margin-bottom:8px;font-size:14px;">Quadro de Analise de Eficiencia</div>
+  <div id="eficiencia-metricas" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;font-size:13px;"></div>
+</div>
+<div class="grid">
     <div class="card">
       <h3 style="margin-top:0;">Ocorrencias e Evidencias (Demonstracao)</h3>
       <div id="listaOcorrencias">Aguardando captura automatica da IA...</div>
@@ -737,7 +667,7 @@ async def home():
   </div>
 <script>
 function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+  return String(s- "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 }
 async function atualizar() {
   try {
@@ -757,7 +687,7 @@ async function atualizar() {
         "<span class='ok'>Unidade: " + esc(o.unidade) + " | Responsavel/Condutor: " + esc(o.responsavel) + "</span> " +
         "<span class='meta'>(" + esc(o.cadastro_ref) + ")</span><br>" +
         "<span class='meta'><b>Status:</b> " + esc(o.status) + "</span>" +
-        (o.imagem_b64 ? "<img class='evidencia-img' src='data:image/jpeg;base64," + o.imagem_b64 + "' alt='Evidencia Demonstracao IA'>" : "") +
+        (o.imagem_b64 - "<img class='evidencia-img' src='data:image/jpeg;base64," + o.imagem_b64 + "' alt='Evidencia Demonstracao IA'>" : "") +
         "</div>";
     }).join("") || "<div class='item'>Aguardando captura automatica da IA...</div>";
     const cads = d.cadastros || [];
@@ -800,10 +730,12 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     global STATE
     if not isinstance(STATE, dict):
         STATE = {}
-    intervalo = INTERVALO_SEG if "INTERVALO_SEG" in globals() else 120
+    intervalo = INTERVALO_SEG if "INTERVALO_SEG" in globals() else 180
     agora = time.time()
     ultima = float(STATE.get("ultima_ciclo") or 0.0)
     if not forcar_agora and ultima > 0 and (agora - ultima) < intervalo:
+        return None
+    if forcar_agora and ultima > 0 and (agora - ultima) < 10:
         return None
     arq = _proximo_arquivo_aleatorio_sem_repeticao_imediata()
     if arq is None:
@@ -817,10 +749,11 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     )
     perfil = _refinar_com_gemini_se_houver_chave(img_b64, perfil)
     ciclo_atual = int(STATE.get("ciclo_num") or 0) + 1
-    oc = _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_atual, img_b64)
+    STATE["ultima_ciclo"] = agora
     STATE["ciclo_num"] = ciclo_atual
-    STATE["ultima_ciclo"] = time.time()
+    oc = _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_atual, img_b64)
     return oc
+
 
 import asyncio
 _LOOP_TASK = None
@@ -836,8 +769,8 @@ async def _rodar_ciclo_seguro():
     except Exception as exc:
         _ULTIMO_ERRO_LOOP = repr(exc)
 
-async def _loop_autonomo_2min():
-    intervalo = INTERVALO_SEG if "INTERVALO_SEG" in globals() else 120
+async def _loop_autonomo_3min():
+    intervalo = INTERVALO_SEG if "INTERVALO_SEG" in globals() else 180
     while True:
         await asyncio.sleep(intervalo)
         await _rodar_ciclo_seguro()
@@ -847,7 +780,40 @@ async def _iniciar_loop_autonomo():
     global _LOOP_TASK
     await _rodar_ciclo_seguro()
     if _LOOP_TASK is None or _LOOP_TASK.done():
-        _LOOP_TASK = asyncio.create_task(_loop_autonomo_2min())
+        _LOOP_TASK = asyncio.create_task(_loop_autonomo_3min())
+
+def calcular_quadro_eficiencia(ocorrencias: list[dict]) -> dict:
+    total = len(ocorrencias)
+    alto = sum(1 for o in ocorrencias if str(o.get("nivel_risco", "")).upper() == "ALTO")
+    medio = sum(1 for o in ocorrencias if str(o.get("nivel_risco", "")).upper() == "MEDIO")
+    por_cat = {}
+    por_torre = {}
+    excesso_vel = 0
+    for o in ocorrencias:
+        cat = str(o.get("categoria") or "OUTROS")
+        por_cat[cat] = por_cat.get(cat, 0) + 1
+        unid = str(o.get("unidade") or "")
+        m_t = re.search(r"(TORRE\s*\d+)", unid.upper())
+        torre = m_t.group(1) if m_t else "GERAL"
+        por_torre[torre] = por_torre.get(torre, 0) + 1
+        vel = o.get("velocidade_estimada_kmh")
+        lim = o.get("limite_geral_mobilidade_kmh", 10.0)
+        if vel is not None:
+            try:
+                if float(vel) > float(lim):
+                    excesso_vel += 1
+            except Exception:
+                pass
+    taxa_alerta = round((alto / total) * 100, 1) if total else 0.0
+    return {
+        "total_ocorrencias": total,
+        "risco_alto": alto,
+        "risco_medio": medio,
+        "taxa_risco_alto_pct": taxa_alerta,
+        "excesso_velocidade": excesso_vel,
+        "por_categoria": por_cat,
+        "por_torre": dict(sorted(por_torre.items())),
+    }
 
 @app.get("/api/estado")
 async def api_estado():
@@ -858,8 +824,10 @@ async def api_estado():
         arquivos = listar_arquivos_monitor()
         decorrido = time.time() - float(STATE.get("ultima_ciclo") or time.time())
         prox_seg = max(0, int(INTERVALO_SEG - decorrido))
+        eficiencia = calcular_quadro_eficiencia(ocorrencias)
         return JSONResponse({
             "ok": True,
+            "eficiencia": eficiencia,
             "modo_demonstracao": True,
             "aviso_demonstracao": AVISO_DEMONSTRACAO,
             "intervalo_seg": INTERVALO_SEG,
