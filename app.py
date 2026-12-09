@@ -773,7 +773,7 @@ setInterval(atualizar, 3000);
     return HTMLResponse(content=html)
 
 
-async async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
+async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     global STATE
     if not isinstance(STATE, dict):
         STATE = {}
