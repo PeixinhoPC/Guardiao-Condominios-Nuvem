@@ -995,12 +995,12 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     agora = time.time()
     ultima = float(STATE.get("ultima_ciclo") or 0.0)
     if not forcar_agora and ultima > 0 and (agora - ultima) < intervalo:
-    return None
+        return None
     if forcar_agora and ultima > 0 and (agora - ultima) < 15:
-    return None
+        return None
     arq = _proximo_arquivo_aleatorio_sem_repeticao_imediata()
     if arq is None:
-    return None
+        return None
     perfil = _perfil_para_arquivo(arq)
     img_b64 = _preparar_imagem_evidencia(
     arq,
