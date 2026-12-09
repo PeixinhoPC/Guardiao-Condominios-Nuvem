@@ -294,7 +294,7 @@ def iniciar_db():
                 ("PET", "PET ELEVADOR TORRE 6", "TORRE 6 - AP 2001", "BEATRIZ COSTA", "Demonstracao Gamaggiore — 7 torres / 20 andares"),
             ]
             conn.executemany(
-                "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?,,,,)",
+                "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?, ?, ?, ?, ?)",
                 exemplos
             )
             conn.commit()
@@ -323,7 +323,7 @@ def salvar_cadastro(tipo_cadastro: str, identificador: str, unidade: str, respon
     iniciar_db()
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
-            "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?,,,,)",
+            "INSERT INTO cadastros_condominio (tipo_cadastro, identificador, unidade, responsavel, observacao) VALUES (?, ?, ?, ?, ?)",
             (
                 tipo_cadastro.strip().upper(),
                 identificador.strip().upper(),
@@ -1015,6 +1015,61 @@ def _keepalive():
 
 
 threading.Thread(target=_keepalive, daemon=True).start()
+
+
+@app.get("/api/estado")
+async def api_estado():
+    garantir_captura_inicial()
+    ocs = carregar_ocorrencias_db()
+    cads = listar_cadastros()
+    arqs = listar_arquivos_monitor()
+    agora_ts = time.time()
+    ult = float(STATE.get("ultima_ciclo") or 0.0)
+    prox = max(0, int(180 - (agora_ts - ult))) if ult > 0 else 180
+    total_oc = len(ocs)
+    altos = sum(1 for o in ocs if str(o.get("nivel_risco", "")).upper() == "ALTO")
+    medios = sum(1 for o in ocs if str(o.get("nivel_risco", "")).upper() == "MEDIO")
+    ef = {
+        "total_ocorrencias": total_oc,
+        "risco_alto": altos,
+        "risco_medio": medios,
+        "total_cadastros": len(cads),
+        "cameras_monitoradas": TOTAL_CAMERAS_CONDOMINIO,
+    }
+    return JSONResponse({
+        "ok": True,
+        "ciclo_num": int(STATE.get("ciclo_num") or (1 if ocs else 0)),
+        "intervalo_seg": 180,
+        "prox_ciclo_seg": prox,
+        "total_imagens": len(arqs),
+        "eficiencia": ef,
+        "ocorrencias": ocs,
+        "cadastros": cads,
+        "ultimo_erro": _ULTIMO_ERRO_LOOP,
+    })
+
+@app.post("/api/executar-agora")
+async def api_executar_agora():
+    garantir_captura_inicial()
+    oc = await ciclo_autonomo_nuvem(forcar_agora=True)
+    return JSONResponse({"ok": True, "ocorrencia": oc})
+
+@app.post("/api/cadastros")
+async def api_cadastros(req: Request):
+    dados = await req.json()
+    salvar_cadastro(
+        str(dados.get("tipo_cadastro") or "PET"),
+        str(dados.get("identificador") or ""),
+        str(dados.get("unidade") or ""),
+        str(dados.get("responsavel") or ""),
+        str(dados.get("observacao") or ""),
+    )
+    return JSONResponse({"ok": True, "cadastros": listar_cadastros()})
+
+@app.get("/relatorio-administracao.txt", response_class=PlainTextResponse)
+async def relatorio_txt():
+    garantir_captura_inicial()
+    return PlainTextResponse(_montar_texto_relatorio_txt())
 
 if __name__ == "__main__":
     import uvicorn
