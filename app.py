@@ -638,7 +638,7 @@ async def home():
     </div>
   </div>
   <div id="quadro-eficiencia" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px 14px;margin-bottom:14px;">
-  <div style="font-weight:bold;color:#38bdf8;margin-bottom:8px;font-size:14px;">Quadro de Analise de Eficiencia</div>
+  <div id="quadroEficiencia" class="card" style="margin-bottom:14px;"><b>Quadro de Analise de Eficiencia</b> ? Carregando...</div>
   <div id="eficiencia-metricas" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;font-size:13px;"></div>
 </div>
 <div class="grid">
@@ -667,39 +667,82 @@ async def home():
   </div>
 <script>
 function esc(s) {
-  return String(s- "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+  return String(s || "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+}
+function renderEficiencia(ef) {
+  const el = document.getElementById("quadroEficiencia");
+  if (!el) return;
+  if (!ef || typeof ef !== "object") {
+    el.innerHTML = "<b>Quadro de Analise de Eficiencia</b> ? Aguardando dados...";
+    return;
+  }
+  const porCat = ef.por_categoria || {};
+  const catsHtml = Object.keys(porCat).length
+    ? Object.entries(porCat).map(([k, v]) => "<span style='margin-right:12px;'><b>" + esc(k) + ":</b> " + esc(v) + "</span>").join("")
+    : "<span>Sem categorias ainda</span>";
+  el.innerHTML =
+    "<div style='display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;'>" +
+      "<b>Quadro de Analise de Eficiencia</b>" +
+      "<span class='meta'>Total: <b>" + esc(ef.total_ocorrencias ?? 0) + "</b> | " +
+      "Alto Risco: <b>" + esc(ef.alto_risco ?? 0) + "</b> | " +
+      "Medio Risco: <b>" + esc(ef.medio_risco ?? 0) + "</b> | " +
+      "Excesso Velocidade: <b>" + esc(ef.excesso_velocidade ?? 0) + "</b></span>" +
+    "</div>" +
+    "<div class='meta' style='margin-top:6px;'>" + catsHtml + "</div>";
 }
 async function atualizar() {
   try {
-    const r = await fetch("/api/estado");
+    const r = await fetch("/api/estado", {cache: "no-store"});
     const d = await r.json();
-    document.getElementById("statusTopo").textContent =
-      "Ciclo #" + d.ciclo_num + " | Intervalo: " + d.intervalo_seg + "s | Imagens: " + d.total_imagens +
-      " | Proximo ciclo em ~" + d.prox_ciclo_seg + "s";
+    const topo = document.getElementById("statusTopo");
+    if (topo) {
+      topo.textContent =
+        "Ciclo #" + (d.ciclo_num ?? 0) +
+        " | Intervalo: " + (d.intervalo_seg ?? 180) + "s (3 min)" +
+        " | Imagens: " + (d.total_imagens ?? 0) +
+        " | Proximo ciclo em ~" + (d.prox_ciclo_seg ?? 180) + "s";
+    }
+    renderEficiencia(d.eficiencia);
     const ocs = d.ocorrencias || [];
-    document.getElementById("listaOcorrencias").innerHTML = ocs.map(o => {
-      const rClass = (o.nivel_risco || "").toLowerCase();
-      return "<div class='item'>" +
-        "<span class='badge " + esc(rClass) + "'>" + esc(o.nivel_risco) + "</span> " +
-        "<span class='meta'>" + esc(o.data_hora) + " | Img: " + esc(o.arquivo_origem) + "</span><br>" +
-        "<b>Local:</b> " + esc(o.local) + " (" + esc(o.camera_id) + ")<br>" +
-        "<b>Ocorrencia IA:</b> " + esc(o.resumo) + "<br>" +
-        "<span class='ok'>Unidade: " + esc(o.unidade) + " | Responsavel/Condutor: " + esc(o.responsavel) + "</span> " +
-        "<span class='meta'>(" + esc(o.cadastro_ref) + ")</span><br>" +
-        "<span class='meta'><b>Status:</b> " + esc(o.status) + "</span>" +
-        (o.imagem_b64 - "<img class='evidencia-img' src='data:image/jpeg;base64," + o.imagem_b64 + "' alt='Evidencia Demonstracao IA'>" : "") +
-        "</div>";
-    }).join("") || "<div class='item'>Aguardando captura automatica da IA...</div>";
+    const lista = document.getElementById("listaOcorrencias");
+    if (lista) {
+      lista.innerHTML = ocs.length ? ocs.map((o, idx) => {
+        const rClass = String(o.nivel_risco || "").toLowerCase();
+        const cardClass = idx % 2 === 1 ? "oc-item oc-alt" : "oc-item";
+        const divisor = idx < ocs.length - 1 ? "<hr class='oc-divisor'>" : "";
+        const imgHtml = o.imagem_b64
+          ? "<div style='margin-top:10px;'><img class='evidencia-img' src='data:image/jpeg;base64," + o.imagem_b64 + "' alt='Evidencia Demonstracao IA'></div>"
+          : "";
+        return "<div class='" + cardClass + "'>" +
+          "<div class='oc-cabecalho'>" +
+            "<div><span class='badge " + esc(rClass) + "'>" + esc(o.nivel_risco) + "</span> " +
+            "<b>Ocorrencia #" + esc(ocs.length - idx) + "</b></div>" +
+            "<span class='meta'>" + esc(o.data_hora) + " | Img: " + esc(o.arquivo_origem) + "</span>" +
+          "</div>" +
+          "<div class='oc-campo'><b>Local:</b> " + esc(o.local) + " (" + esc(o.camera_id) + ")</div>" +
+          "<div class='oc-campo'><b>Ocorrencia IA:</b> " + esc(o.resumo) + "</div>" +
+          "<div class='oc-campo'><span class='ok'>Unidade: " + esc(o.unidade) + " | Responsavel: " + esc(o.responsavel) + "</span> " +
+          "<span class='meta'>(" + esc(o.cadastro_ref) + ")</span></div>" +
+          "<div class='oc-campo'><span class='meta'><b>Status:</b> " + esc(o.status) + "</span></div>" +
+          imgHtml +
+          "</div>" + divisor;
+      }).join("") : "<div class='oc-item'>Gerando primeira ocorrencia de demonstracao...</div>";
+    }
     const cads = d.cadastros || [];
-    document.getElementById("listaCadastros").innerHTML = cads.map(c =>
-      "<div style='padding:5px 0;border-bottom:1px solid #1e293b;'><b>" + esc(c.unidade) + "</b> — " +
-      esc(c.responsavel) + " <span class='meta'>(" + esc(c.tipo_cadastro) + ": " + esc(c.identificador) + ")</span></div>"
-    ).join("") || "Nenhum cadastro.";
-  } catch (e) {}
+    const cadEl = document.getElementById("listaCadastros");
+    if (cadEl) {
+      cadEl.innerHTML = cads.length ? cads.map(c =>
+        "<div style='padding:6px 0;border-bottom:1px solid #1e293b;'><b>" + esc(c.unidade) + "</b> ? " +
+        esc(c.responsavel) + " <span class='meta'>(" + esc(c.tipo_cadastro) + ": " + esc(c.identificador) + ")</span></div>"
+      ).join("") : "Nenhum cadastro.";
+    }
+  } catch (e) {
+    console.error("Erro ao atualizar painel:", e);
+  }
 }
 async function forcarCiclo() {
   await fetch("/api/executar-agora", {method: "POST"});
-  atualizar();
+  await atualizar();
 }
 async function criarCadastro(ev) {
   ev.preventDefault();
@@ -716,7 +759,7 @@ async function criarCadastro(ev) {
     body: JSON.stringify(body)
   });
   ev.target.reset();
-  atualizar();
+  await atualizar();
 }
 atualizar();
 setInterval(atualizar, 3000);
@@ -788,7 +831,7 @@ async def _iniciar_loop_autonomo():
 @app.get("/api/estado")
 async def api_estado():
     try:
-        _forcar_inicial = float(STATE.get("ultima_ciclo") or 0.0) == 0.0
+        _forcar_inicial = (float(STATE.get("ultima_ciclo") or 0.0) == 0.0) or (len(carregar_ocorrencias_db()) == 0)
         await ciclo_autonomo_nuvem(forcar_agora=_forcar_inicial)
         ocorrencias = carregar_ocorrencias_db()
         cadastros = listar_cadastros()
