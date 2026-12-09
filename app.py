@@ -477,6 +477,12 @@ def _refinar_com_gemini_se_houver_chave(imagem_b64: str, perfil: dict) -> dict:
     return perfil
 
 
+def limpar_texto(val) -> str:
+    if val is None:
+        return ""
+    s = str(val).replace("?", "").strip()
+    return re.sub(r"\s+", " ", s)
+
 def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int, imagem_b64: str) -> dict:
     agora = agora_br()
     vinculado, unidade, responsavel, cadastro_ref = cruzar_com_cadastro(
