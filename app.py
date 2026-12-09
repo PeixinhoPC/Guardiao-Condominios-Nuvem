@@ -846,13 +846,11 @@ async def loop_nuvem():
     iniciar_db()
     STATE["ultima_ciclo"] = 0.0
     await ciclo_autonomo_nuvem(forcar_agora=True)
-    else:
-        STATE["ultima_ciclo"] = time.time()
+    STATE["ultima_ciclo"] = time.time()
     while True:
         await asyncio.sleep(3)
         try:
-            _forcar_inicial = float(STATE.get("ultima_ciclo") or 0.0) == 0.0
-        await ciclo_autonomo_nuvem(forcar_agora=_forcar_inicial)
+            await ciclo_autonomo_nuvem(forcar_agora=False)
         except Exception as exc:
             print(f"[COND-NUVEM] Aviso no ciclo autonomo: {exc}", flush=True)
 
