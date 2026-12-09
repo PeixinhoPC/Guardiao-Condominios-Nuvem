@@ -339,7 +339,7 @@ def salvar_ocorrencia_db(oc: dict):
     iniciar_db()
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
-            "INSERT OR REPLACE INTO ocorrencias_condominio (id, iso_dt, dados_json) VALUES (?,,)",
+            "INSERT OR REPLACE INTO ocorrencias_condominio (id, iso_dt, dados_json) VALUES (?, ?, ?)",
             (oc["id"], oc.get("iso_dt", ""), json.dumps(oc, ensure_ascii=False))
         )
         conn.commit()
