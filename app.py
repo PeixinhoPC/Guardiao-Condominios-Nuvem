@@ -918,6 +918,10 @@ async function atualizar() {
     }
   } catch (e) {
     console.error("Erro ao atualizar painel:", e);
+    const topo = document.getElementById("statusTopo");
+    if (topo) topo.textContent = "Falha ao carregar estado: " + (e && e.message ? e.message : String(e));
+    const listEl = document.getElementById("listaOcorrencias");
+    if (listEl) listEl.textContent = "Erro ao carregar ocorrencias: " + (e && e.message ? e.message : String(e));
   }
 }
 async function arquivarOcorrenciaAtual() {
@@ -986,6 +990,7 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     global STATE
     if not isinstance(STATE, dict):
         STATE = {}
+_ULTIMO_ERRO_LOOP = ""
     intervalo = 180
     agora = time.time()
     ultima = float(STATE.get("ultima_ciclo") or 0.0)
