@@ -391,6 +391,7 @@ def listar_arquivos_monitor() -> list[Path]:
     bloqueados = {
         "mobilidade_patinete_01.jpg",
         "mobilidade_bike_01.jpg",
+        "mobilidade_hoverboard_01.jpg",
     }
     candidatos = []
     if "MONITOR_DIR" in globals() and isinstance(MONITOR_DIR, Path) and MONITOR_DIR.exists():
