@@ -990,7 +990,7 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     global STATE
     if not isinstance(STATE, dict):
         STATE = {}
-_ULTIMO_ERRO_LOOP = ""
+    _ULTIMO_ERRO_LOOP = ""
     intervalo = 180
     agora = time.time()
     ultima = float(STATE.get("ultima_ciclo") or 0.0)
