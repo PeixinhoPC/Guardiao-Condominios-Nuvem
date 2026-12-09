@@ -235,7 +235,7 @@ PERFIS_IMAGENS_MONITOR = {
 STATE = {
     "ciclo_num": 0,
     "ultima_ciclo": 0.0,
-    "intervalo_seg": 120,
+    "intervalo_seg": 180,
     "ultimo_arquivo": "",
 }
 
@@ -1099,26 +1099,10 @@ if __name__ == "__main__":
     uvicorn.run("app:app", host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
 
 def garantir_captura_inicial():
-    arqs = listar_arquivos_monitor()
-    if not arqs:
-        return
-    for nome_hist in ("historico", "ocorrencias", "registros", "alertas"):
-        obj = globals().get(nome_hist)
-        if isinstance(obj, list) and len(obj) == 0:
-            for fn_nome in (
-                "gerar_nova_ocorrencia",
-                "registrar_ocorrencia_automatica",
-                "criar_ocorrencia_monitor",
-                "simular_ocorrencia",
-                "nova_ocorrencia",
-            ):
-                fn = globals().get(fn_nome)
-                if callable(fn):
-                    try:
-                        fn()
-                        break
-                    except TypeError:
-                        pass
-                    except Exception:
-                        pass
-            break
+    try:
+        ocs = carregar_ocorrencias_db()
+        if not ocs:
+            _rodar_ciclo_seguro(forcar_agora=True)
+    except Exception:
+        pass
+
