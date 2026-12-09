@@ -761,6 +761,7 @@ def _montar_texto_relatorio_txt() -> str:
 
 @app.get("/", response_class=HTMLResponse)
 async def home():
+    garantir_captura_inicial()
     html = """<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -1024,6 +1025,7 @@ def garantir_captura_inicial():
     if not isinstance(STATE, dict):
         STATE = {}
     try:
+        iniciar_db()
         ocs = carregar_ocorrencias_db()
         if ocs:
             if not STATE.get("ultima_ciclo"):
