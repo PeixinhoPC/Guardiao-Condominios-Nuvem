@@ -392,6 +392,9 @@ def listar_arquivos_monitor() -> list[Path]:
         "mobilidade_patinete_01.jpg",
         "mobilidade_bike_01.jpg",
         "mobilidade_hoverboard_01.jpg",
+        "mobilidade_skate_01.jpg",
+        "mobilidade_monociclo_01.jpg",
+        "mobilidade_patins_01.jpg",
     }
     candidatos = []
     if "MONITOR_DIR" in globals() and isinstance(MONITOR_DIR, Path) and MONITOR_DIR.exists():
@@ -405,7 +408,7 @@ def listar_arquivos_monitor() -> list[Path]:
             if f.is_file()
             and f.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
             and f.name.lower() not in bloqueados
-            and not any(k in f.name.lower() for k in ("carro", "veiculo", "moto", "auto", "pet", "coco", "xixi"))
+            and f.name.lower().startswith(("pet_coco_", "pet_xixi_", "veiculo_mov_"))
         ]
         if arqs:
             return arqs
@@ -812,53 +815,37 @@ async def home():
 </div>
 <div class="grid">
     <div class="card">
-      <h3 style="margin-top:0;">Ocorrencias e Evidencias (Demonstracao)</h3>
-      <div id="listaOcorrencias">Aguardando captura automatica da IA...</div>
+      <h3 style="margin-top:0;">Ocorrencias e Evidencias ? Risco de Acidente e Dejetos Pet</h3>
+      <div id="listaOcorrencias">Carregando ocorrencias...</div>
     </div>
     <div class="card">
-      <h3 style="margin-top:0;">Cadastrar Unidade / Morador / Pet (Demo)</h3>
-      <form onsubmit="criarCadastro(event)">
-        <select id="tipo_cadastro">
-          <option value="PET">PET</option>
-          <option value="MORADOR">MORADOR</option>
-          <option value="VEICULO / BICICLETA / SKATE">VEICULO / BICICLETA / SKATE</option>
-        </select>
-        <input id="identificador" placeholder="Ex.: CAO BRANCO E MARROM / PORTE MEDIO" required>
-        <input id="unidade" placeholder="Ex.: TORRE 3 - AP 1605" required>
-        <input id="responsavel" placeholder="Ex.: CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR: RAISSA RIBEIRO DINIZ" required>
-        <input id="observacao" placeholder="Observacao (opcional)">
-        <button class="btn" type="submit">Salvar Cadastro</button>
-      </form>
-      <hr style="border-color:#1e293b; margin:14px 0;">
-      <h4 style="margin:0 0 8px 0;">Cadastros Registrados</h4>
-      <div id="listaCadastros" class="meta">Carregando...</div>
+      <h3 style="margin-top:0;">Controle Operacional ? Arquivar / Desarquivar</h3>
+      <p class="meta" style="margin-top:0;">Apos analise do operador e registro da ocorrencia, arquive para limpar o painel ativo ou desarquive por periodo.</p>
+      <div style="margin-bottom:14px;">
+        <button class="btn" style="background:#b91c1c;width:100%;" onclick="arquivarOcorrenciaAtual()">Arquivar Ocorrencia</button>
+        <div id="msgArquivar" class="meta" style="margin-top:6px;"></div>
+      </div>
+      <hr style="border:0;border-top:1px solid #1e293b;margin:14px 0;">
+      <h4 style="margin:0 0 8px 0;">Desarquivar por Periodo (De ... Ate ...)</h4>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div>
+          <label class="meta" style="display:block;margin-bottom:4px;">De (data/hora ou data)</label>
+          <input id="desarq_de" placeholder="Ex.: 09/12/2026 00:00" style="width:100%;box-sizing:border-box;padding:8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;">
+        </div>
+        <div>
+          <label class="meta" style="display:block;margin-bottom:4px;">Ate (data/hora ou data)</label>
+          <input id="desarq_ate" placeholder="Ex.: 09/12/2026 23:59" style="width:100%;box-sizing:border-box;padding:8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;">
+        </div>
+      </div>
+      <button class="btn sec" style="width:100%;" onclick="desarquivarPeriodo()">Desarquivar</button>
+      <div id="msgDesarquivar" class="meta" style="margin-top:6px;"></div>
+      <div id="listaArquivadas" class="meta" style="margin-top:12px;"></div>
     </div>
   </div>
+</div>
 <script>
-function esc(s) {
-  return String(s || "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
-}
-function renderEficiencia(ef) {
-  const el = document.getElementById("quadroEficiencia");
-  if (!el) return;
-  if (!ef || typeof ef !== "object") {
-    el.innerHTML = "<b>Quadro de Analise de Eficiencia</b> ? Aguardando dados...";
-    return;
-  }
-  const porCat = ef.por_categoria || {};
-  const catsHtml = Object.keys(porCat).length
-    ? Object.entries(porCat).map(([k, v]) => "<span style='margin-right:12px;'><b>" + esc(k) + ":</b> " + esc(v) + "</span>").join("")
-    : "<span>Sem categorias ainda</span>";
-  el.innerHTML =
-    "<div style='display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;'>" +
-      "<b>Quadro de Analise de Eficiencia</b>" +
-      "<span class='meta'>Total: <b>" + esc(ef.total_ocorrencias ?? 0) + "</b> | " +
-      "Alto Risco: <b>" + esc(ef.alto_risco ?? 0) + "</b> | " +
-      "Medio Risco: <b>" + esc(ef.medio_risco ?? 0) + "</b> | " +
-      "Excesso Velocidade: <b>" + esc(ef.excesso_velocidade ?? 0) + "</b></span>" +
-    "</div>" +
-    "<div class='meta' style='margin-top:6px;'>" + catsHtml + "</div>";
-}
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+window.__ocSelecionadaId = "";
 async function atualizar() {
   try {
     const r = await fetch("/api/estado", {cache: "no-store"});
@@ -885,43 +872,82 @@ async function atualizar() {
           return window.__proxRestanteLocal;
         })() + "s";
     }
-    renderEficiencia(d.eficiencia);
-    const ocs = d.ocorrencias || [];
-    const lista = document.getElementById("listaOcorrencias");
-    if (lista) {
-      lista.innerHTML = ocs.length ? ocs.map((o, idx) => {
-        const rClass = String(o.nivel_risco || "").toLowerCase();
-        const cardClass = idx % 2 === 1 ? "oc-item oc-alt" : "oc-item";
-        const divisor = idx < ocs.length - 1 ? "<hr class='oc-divisor'>" : "";
-        const imgHtml = o.imagem_b64
-          ? "<div style='margin-top:10px;'><img class='evidencia-img' src='data:image/jpeg;base64," + o.imagem_b64 + "' alt='Evidencia Demonstracao IA'></div>"
-          : "";
-        return "<div class='" + cardClass + "'>" +
-          "<div class='oc-cabecalho'>" +
-            "<div><span class='badge " + esc(rClass) + "'>" + esc(o.nivel_risco) + "</span> " +
-            "<b>Ocorrencia #" + esc(ocs.length - idx) + "</b></div>" +
-            "<span class='meta'>" + esc(o.data_hora) + " | Img: " + esc(o.arquivo_origem) + "</span>" +
-          "</div>" +
-          "<div class='oc-campo'><b>Local:</b> " + esc(o.local) + " (" + esc(o.camera_id) + ")</div>" +
-          "<div class='oc-campo'><b>Ocorrencia IA:</b> " + esc(o.resumo) + "</div>" +
-          "<div class='oc-campo'><span class='ok'>Unidade: " + esc(o.unidade) + " | Responsavel: " + esc(o.responsavel) + "</span> " +
-          "<span class='meta'>(" + esc(o.cadastro_ref) + ")</span></div>" +
-          "<div class='oc-campo'><span class='meta'><b>Status:</b> " + esc(o.status) + "</span></div>" +
-          imgHtml +
-          "</div>" + divisor;
-      }).join("") : "<div class='oc-item'>Gerando primeira ocorrencia de demonstracao...</div>";
+    const ef = d.eficiencia || {};
+    const qEf = document.getElementById("quadroEficiencia");
+    if (qEf) {
+      qEf.innerHTML = "<b>Quadro de Analise de Eficiencia</b> ? Ocorrencias Ativas: <b>" + esc(ef.total_ocorrencias ?? 0) +
+        "</b> | Risco Alto: <b>" + esc(ef.risco_alto ?? 0) +
+        "</b> | Risco Medio: <b>" + esc(ef.risco_medio ?? 0) +
+        "</b> | Arquivadas: <b>" + esc(ef.total_arquivadas ?? 0) +
+        "</b> | Cameras: <b>" + esc(ef.cameras_monitoradas ?? 1240) + "</b>";
     }
-    const cads = d.cadastros || [];
-    const cadEl = document.getElementById("listaCadastros");
-    if (cadEl) {
-      cadEl.innerHTML = cads.length ? cads.map(c =>
-        "<div style='padding:6px 0;border-bottom:1px solid #1e293b;'><b>" + esc(c.unidade) + "</b> ? " +
-        esc(c.responsavel) + " <span class='meta'>(" + esc(c.tipo_cadastro) + ": " + esc(c.identificador) + ")</span></div>"
-      ).join("") : "Nenhum cadastro.";
+    const ocs = (d.ocorrencias || []).filter(o => {
+      const cat = String(o.categoria || "").toUpperCase();
+      const ris = String(o.nivel_risco || "").toUpperCase();
+      return ris !== "BAIXO" && (cat.includes("PET") || cat.includes("VEICULO") || cat.includes("ACIDENTE") || cat.includes("DEJETO") || cat.includes("VELOCIDADE"));
+    });
+    if (!window.__ocSelecionadaId && ocs.length) {
+      window.__ocSelecionadaId = ocs[0].id || "";
+    }
+    const listEl = document.getElementById("listaOcorrencias");
+    if (listEl) {
+      listEl.innerHTML = ocs.length ? ocs.map(o => {
+        const ris = String(o.nivel_risco || "MEDIO").toUpperCase();
+        const cls = ris === "ALTO" ? "alto" : "medio";
+        const sel = (o.id && o.id === window.__ocSelecionadaId) ? "border:2px solid #38bdf8;border-radius:8px;padding:10px;margin:8px 0;" : "cursor:pointer;";
+        const imgSrc = o.imagem_b64 ? ("data:image/jpeg;base64," + o.imagem_b64) : "";
+        return "<div class='item' style='" + sel + "' onclick=\"window.__ocSelecionadaId='" + esc(o.id || "") + "';atualizar();\">" +
+          "<span class='badge " + cls + "'>" + esc(ris) + "</span> <b>Ocorrencia " + esc(o.id || "") + "</b>" +
+          "<div class='meta'>" + esc(o.data_hora || o.iso_dt || "") + " | Img: " + esc(o.arquivo_origem || "") + "</div>" +
+          "<div><b>Local:</b> " + esc(o.local || "") + " (" + esc(o.camera_id || "") + ")</div>" +
+          "<div><b>Ocorrencia IA:</b> " + esc(o.resumo || "") + "</div>" +
+          "<div style='color:#4ade80;'><b>Unidade:</b> " + esc(o.unidade || "") + " | <b>Responsavel:</b> " + esc(o.responsavel || "") + "</div>" +
+          (imgSrc ? "<div style='margin-top:8px;'><img src='" + imgSrc + "' style='max-width:100%;max-height:260px;border-radius:6px;border:1px solid #334155;'></div>" : "") +
+          "</div>";
+      }).join("") : "Nenhuma ocorrencia ativa de risco de acidente ou pet (xixi/coco) no momento.";
+    }
+    const arqList = d.arquivadas || [];
+    const arqEl = document.getElementById("listaArquivadas");
+    if (arqEl) {
+      arqEl.innerHTML = "<b>Arquivadas no historico:</b> " + arqList.length +
+        (arqList.length ? "<br>" + arqList.slice(0, 6).map(a => "? " + esc(a.id || "") + " (" + esc(a.data_hora || a.iso_dt || "") + ") ? " + esc(a.unidade || "")).join("<br>") : "");
     }
   } catch (e) {
     console.error("Erro ao atualizar painel:", e);
   }
+}
+async function arquivarOcorrenciaAtual() {
+  const r = await fetch("/api/estado", {cache: "no-store"});
+  const d = await r.json();
+  const ocs = d.ocorrencias || [];
+  const alvoId = window.__ocSelecionadaId || (ocs[0] && ocs[0].id) || "";
+  const msg = document.getElementById("msgArquivar");
+  if (!alvoId) {
+    if (msg) msg.textContent = "Nenhuma ocorrencia ativa para arquivar.";
+    return;
+  }
+  const resp = await fetch("/api/arquivar", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({id: alvoId})
+  });
+  const resJson = await resp.json();
+  window.__ocSelecionadaId = "";
+  if (msg) msg.textContent = resJson.ok ? ("Ocorrencia " + alvoId + " arquivada.") : "Nao foi possivel arquivar.";
+  await atualizar();
+}
+async function desarquivarPeriodo() {
+  const de = document.getElementById("desarq_de").value || "";
+  const ate = document.getElementById("desarq_ate").value || "";
+  const resp = await fetch("/api/desarquivar-periodo", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({de, ate})
+  });
+  const resJson = await resp.json();
+  const msg = document.getElementById("msgDesarquivar");
+  if (msg) msg.textContent = "Desarquivadas: " + (resJson.desarquivadas ?? 0) + " ocorrencia(s).";
+  await atualizar();
 }
 async function forcarCiclo() {
   await fetch("/api/executar-agora", {method: "POST"});
@@ -1037,6 +1063,16 @@ async def api_estado():
         "total_cadastros": len(cads),
         "cameras_monitoradas": TOTAL_CAMERAS_CONDOMINIO,
     }
+    ocs = [
+        o for o in ocs
+        if str(o.get("nivel_risco", "")).upper() != "BAIXO"
+        and any(k in f"{o.get('categoria','')} {o.get('arquivo_origem','')}".upper() for k in ("PET", "COCO", "XIXI", "VEICULO", "ACIDENTE", "VELOCIDADE"))
+    ]
+    arq_lista = _carregar_arquivadas()
+    ef["total_ocorrencias"] = len(ocs)
+    ef["risco_alto"] = sum(1 for o in ocs if str(o.get("nivel_risco", "")).upper() == "ALTO")
+    ef["risco_medio"] = sum(1 for o in ocs if str(o.get("nivel_risco", "")).upper() == "MEDIO")
+    ef["total_arquivadas"] = len(arq_lista)
     return JSONResponse({
         "ok": True,
         "ciclo_num": int(STATE.get("ciclo_num") or (1 if ocs else 0)),
@@ -1045,9 +1081,116 @@ async def api_estado():
         "total_imagens": len(arqs),
         "eficiencia": ef,
         "ocorrencias": ocs,
+        "arquivadas": arq_lista[:20],
         "cadastros": cads,
         "ultimo_erro": _ULTIMO_ERRO_LOOP,
     })
+
+
+ARQUIVADAS_DB = BASE_DIR / "ocorrencias_arquivadas.json"
+
+def _carregar_arquivadas():
+    if not ARQUIVADAS_DB.exists():
+        return []
+    try:
+        data = json.loads(ARQUIVADAS_DB.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+def _salvar_arquivadas(lista):
+    ARQUIVADAS_DB.write_text(json.dumps(lista, ensure_ascii=False, indent=2), encoding="utf-8")
+
+def _parse_dt_flex(s: str):
+    s = (s or "").strip()
+    if not s:
+        return None
+    for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(s, fmt)
+        except ValueError:
+            pass
+    return None
+
+def _dt_ocorrencia(oc: dict):
+    for k in ("data_hora", "iso_dt"):
+        val = str(oc.get(k) or "").strip()
+        if not val:
+            continue
+        try:
+            return datetime.fromisoformat(val.replace("Z", "+00:00")).replace(tzinfo=None)
+        except Exception:
+            pass
+        dt = _parse_dt_flex(val)
+        if dt:
+            return dt
+    return None
+
+@app.post("/api/arquivar")
+async def api_arquivar(req: Request):
+    dados = await req.json()
+    oc_id = str(dados.get("id") or "").strip()
+    iniciar_db()
+    ocs = carregar_ocorrencias_db()
+    alvo = None
+    restantes = []
+    for o in ocs:
+        if not alvo and str(o.get("id") or "") == oc_id:
+            alvo = o
+        else:
+            restantes.append(o)
+    if not alvo and ocs:
+        alvo = ocs[0]
+        restantes = ocs[1:]
+    if not alvo:
+        return JSONResponse({"ok": False, "desarquivadas": 0})
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("DELETE FROM ocorrencias_condominio")
+        for o in restantes:
+            conn.execute(
+                "INSERT OR REPLACE INTO ocorrencias_condominio (id, iso_dt, dados_json) VALUES (?, ?, ?)",
+                (o.get("id", ""), o.get("iso_dt", ""), json.dumps(o, ensure_ascii=False))
+            )
+        conn.commit()
+    arq_lista = _carregar_arquivadas()
+    alvo["arquivado_em"] = agora_br().strftime("%d/%m/%Y %H:%M:%S")
+    arq_lista.insert(0, alvo)
+    _salvar_arquivadas(arq_lista)
+    return JSONResponse({"ok": True, "id": alvo.get("id")})
+
+@app.post("/api/desarquivar-periodo")
+async def api_desarquivar_periodo(req: Request):
+    dados = await req.json()
+    dt_de = _parse_dt_flex(str(dados.get("de") or dados.get("inicio") or ""))
+    dt_ate = _parse_dt_flex(str(dados.get("ate") or dados.get("fim") or ""))
+    arq_lista = _carregar_arquivadas()
+    if not arq_lista:
+        return JSONResponse({"ok": True, "desarquivadas": 0})
+    manter = []
+    restaurar = []
+    for o in arq_lista:
+        dt_o = _dt_ocorrencia(o)
+        dentro = True
+        if dt_de and dt_o and dt_o < dt_de:
+            dentro = False
+        if dt_ate and dt_o and dt_o > dt_ate:
+            dentro = False
+        if dentro:
+            o.pop("arquivado_em", None)
+            restaurar.append(o)
+        else:
+            manter.append(o)
+    _salvar_arquivadas(manter)
+    if restaurar:
+        iniciar_db()
+        with sqlite3.connect(DB_PATH) as conn:
+            for o in restaurar:
+                conn.execute(
+                    "INSERT OR REPLACE INTO ocorrencias_condominio (id, iso_dt, dados_json) VALUES (?, ?, ?)",
+                    (o.get("id", ""), o.get("iso_dt", ""), json.dumps(o, ensure_ascii=False))
+                )
+            conn.commit()
+    return JSONResponse({"ok": True, "desarquivadas": len(restaurar)})
 
 @app.post("/api/executar-agora")
 async def api_executar_agora():
