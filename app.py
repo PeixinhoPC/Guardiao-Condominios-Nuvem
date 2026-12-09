@@ -347,11 +347,19 @@ def salvar_ocorrencia_db(oc: dict):
 
 def carregar_ocorrencias_db():
     iniciar_db()
+    itens = []
     with sqlite3.connect(DB_PATH) as conn:
-        conn.execute("DELETE FROM ocorrencias_condominio")
-        conn.commit()
-    return []
-
+        cur = conn.execute(
+            "SELECT dados_json FROM ocorrencias_condominio ORDER BY rowid DESC"
+        )
+        for (raw,) in cur.fetchall():
+            try:
+                obj = json.loads(raw) if isinstance(raw, str) else raw
+                if isinstance(obj, dict):
+                    itens.append(obj)
+            except Exception:
+                pass
+    return itens
 
 def cruzar_com_cadastro(unidade_sugerida: str, responsavel_sugerido: str, categoria: str, resumo: str):
     cadastros = listar_cadastros()
