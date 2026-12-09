@@ -348,11 +348,20 @@ def salvar_ocorrencia_db(oc: dict):
 def carregar_ocorrencias_db():
     iniciar_db()
     lista = []
+    vistos = set()
     with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("DELETE FROM ocorrencias_condominio WHERE dados_json NOT LIKE '%imagem_b64%' OR dados_json LIKE '%"imagem_b64": ""%'")
         rows = conn.execute("SELECT dados_json FROM ocorrencias_condominio ORDER BY iso_dt DESC LIMIT 120").fetchall()
         for (dj,) in rows:
             try:
-                lista.append(json.loads(dj))
+                item = json.loads(dj)
+                if not item.get("imagem_b64"):
+                    continue
+                chave_dup = (item.get("data_hora", ""), item.get("arquivo_origem", ""), item.get("unidade", ""))
+                if chave_dup in vistos:
+                    continue
+                vistos.add(chave_dup)
+                lista.append(item)
             except Exception:
                 pass
     return lista
@@ -397,23 +406,114 @@ def listar_arquivos_monitor() -> list[Path]:
 
 def _perfil_para_arquivo(arquivo_path: Path) -> dict:
     nome = arquivo_path.name
+    low = nome.lower()
     if nome in PERFIS_IMAGENS_MONITOR:
-        return dict(PERFIS_IMAGENS_MONITOR[nome])
-    e_xixi = "xixi" in nome.lower()
+        perfil = dict(PERFIS_IMAGENS_MONITOR[nome])
+        perfil["resumo"] = perfil.get("resumo", "").split(".")[0].strip() + "."
+        return perfil
+
+    if "patins" in low:
+        return {
+            "camera_id": "CAM-T3-0990",
+            "local": "Passarela externa - Torre 3",
+            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
+            "tipo_veiculo_leve": "PATINS",
+            "velocidade_estimada_kmh": 14.5,
+            "limite_area_kmh": 6.0,
+            "limite_geral_mobilidade_kmh": 10.0,
+            "resumo": "Patins em deslocamento acima do limite na passarela externa.",
+            "unidade": "TORRE 3 - AP 1605",
+            "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR: RAISSA RIBEIRO DINIZ",
+            "nivel_risco": "ALTO",
+            "cor_fundo": (24, 46, 72),
+            "cor_destaque": (239, 68, 68),
+            "rotulo_alvo": "DEMO IA: PATINS - 14.5 KM/H - TORRE 3 AP 1605"
+        }
+    if "patinete" in low:
+        return {
+            "camera_id": "CAM-T2-0412",
+            "local": "Alameda central - Torre 2",
+            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
+            "tipo_veiculo_leve": "PATINETE",
+            "velocidade_estimada_kmh": 18.0,
+            "limite_area_kmh": 6.0,
+            "limite_geral_mobilidade_kmh": 10.0,
+            "resumo": "Patinete eletrico acima do limite permitido na area de pedestres.",
+            "unidade": "TORRE 2 - AP 0904",
+            "responsavel": "CARLOS HENRIQUE (PROP.) | CONDUTOR: CARLOS HENRIQUE",
+            "nivel_risco": "ALTO",
+            "cor_fundo": (24, 46, 72),
+            "cor_destaque": (239, 68, 68),
+            "rotulo_alvo": "DEMO IA: PATINETE - 18.0 KM/H - TORRE 2 AP 0904"
+        }
+    if "bike" in low or "bicicleta" in low:
+        return {
+            "camera_id": "CAM-T5-0510",
+            "local": "Ciclovia interna e passeio - Torre 5",
+            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
+            "tipo_veiculo_leve": "BICICLETA",
+            "velocidade_estimada_kmh": 19.5,
+            "limite_area_kmh": 6.0,
+            "limite_geral_mobilidade_kmh": 10.0,
+            "resumo": "Bicicleta em velocidade incompativel na area de circulacao interna.",
+            "unidade": "TORRE 5 - AP 1102",
+            "responsavel": "FERNANDO ALVES (PROP.) | CONDUTOR: FERNANDO ALVES",
+            "nivel_risco": "ALTO",
+            "cor_fundo": (24, 46, 72),
+            "cor_destaque": (239, 68, 68),
+            "rotulo_alvo": "DEMO IA: BICICLETA - 19.5 KM/H - TORRE 5 AP 1102"
+        }
+    if "skate" in low or "hoverboard" in low or "monociclo" in low:
+        veic = "SKATE" if "skate" in low else ("HOVERBOARD" if "hoverboard" in low else "MONOCICLO")
+        return {
+            "camera_id": "CAM-T6-0618",
+            "local": "Praca interna - Torre 6",
+            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
+            "tipo_veiculo_leve": veic,
+            "velocidade_estimada_kmh": 15.0,
+            "limite_area_kmh": 6.0,
+            "limite_geral_mobilidade_kmh": 10.0,
+            "resumo": f"{veic.title()} acima do limite na praca de convivencia.",
+            "unidade": "TORRE 6 - AP 0401",
+            "responsavel": "RICARDO LIMA (PROP.) | CONDUTOR: LUCAS LIMA",
+            "nivel_risco": "MEDIO",
+            "cor_fundo": (24, 46, 72),
+            "cor_destaque": (245, 158, 11),
+            "rotulo_alvo": f"DEMO IA: {veic} - 15.0 KM/H - TORRE 6 AP 0401"
+        }
+    if "carro" in low or "veiculo" in low or "auto" in low:
+        return {
+            "camera_id": "CAM-G1-0101",
+            "local": "Via interna e acesso garagem - Torre 1",
+            "categoria": "VEICULO_IRREGULAR_OU_EXCESSO",
+            "tipo_veiculo_leve": "CARRO",
+            "velocidade_estimada_kmh": 34.0,
+            "limite_area_kmh": 20.0,
+            "limite_geral_mobilidade_kmh": 20.0,
+            "resumo": "Veiculo automotor acima de 20 km/h ou parado em area proibida.",
+            "unidade": "TORRE 1 - AP 1503",
+            "responsavel": "ROBERTO COSTA (PROP.) | CONDUTOR: ROBERTO COSTA",
+            "nivel_risco": "ALTO",
+            "cor_fundo": (45, 28, 36),
+            "cor_destaque": (239, 68, 68),
+            "rotulo_alvo": "DEMO IA: CARRO - 34.0 KM/H - TORRE 1 AP 1503"
+        }
+
+    e_xixi = "xixi" in low
     return {
         "camera_id": "CAM-T3-0990",
-        "local": "Area comum externa — Torre 3 (Residencial Gamaggiore, 7 torres / 20 andares)",
+        "local": "Area comum externa - Torre 3",
         "categoria": "PET_DEJETO_LIQUIDO" if e_xixi else "PET_DEJETO_COCO",
-        "resumo": f"Registro ilustrativo de demonstracao referente ao arquivo {nome} em area comum do condominio.",
+        "resumo": "Pet com descarte liquido em area comum." if e_xixi else "Pet com dejeto solido sem recolhimento na area comum.",
         "unidade": "TORRE 3 - AP 1605",
-        "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR NO FLAGRANTE: RAISSA RIBEIRO DINIZ",
+        "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | RESPONSAVEL PET: RAISSA RIBEIRO DINIZ",
         "dejeto_pet_detectado": True,
         "xixi_ou_urina_detectado": e_xixi,
         "coco_ou_fezes_detectado": not e_xixi,
         "nivel_risco": "MEDIO" if e_xixi else "ALTO",
         "cor_fundo": (24, 46, 72) if e_xixi else (22, 58, 36),
         "cor_destaque": (245, 158, 11) if e_xixi else (239, 68, 68),
-        "rotulo_alvo": f"DEMO IA: {nome}"
+        "rotulo_alvo": f"DEMO IA: PET - {nome}"
     }
 
 
@@ -506,10 +606,7 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
 
     if perfil.get("categoria") == "MOBILIDADE_VELOCIDADE_INCOMPATIVEL" or vel is not None:
         resp_final = f"{resp_base} | CONDUZINDO: {tipo_veic} ({vel} km/h)"
-        resumo_curto = (
-            f"CONDUZINDO {tipo_veic} a {vel} km/h (limites: {lim_area} km/h area / {lim_geral} km/h geral; carros {lim_carro} km/h) - "
-            f"{perfil.get('resumo', '').split('.')[0].strip()}."
-        )
+        resumo_curto = f"{tipo_veic} a {vel} km/h (limite {lim_area} km/h) - {perfil.get('resumo', '').split('.')[0].strip()}."
     else:
         resp_final = resp_base
         resumo_curto = perfil.get("resumo", "").split(".")[0].strip() or "Ocorrencia registrada."
