@@ -1115,8 +1115,26 @@ if __name__ == "__main__":
 def garantir_captura_inicial():
     try:
         ocs = carregar_ocorrencias_db()
-        if not ocs:
-            _rodar_ciclo_seguro(forcar_agora=True)
+        if ocs:
+            return
+        arqs = listar_arquivos_monitor()
+        if not arqs:
+            return
+        arq = escolher_arquivo_sem_repeticao(arqs) if "escolher_arquivo_sem_repeticao" in globals() else arqs[0]
+        if arq is None:
+            return
+        perfil = _perfil_para_arquivo(arq)
+        img_b64 = _preparar_imagem_evidencia(arq, perfil) if "_preparar_imagem_evidencia" in globals() else ""
+        ciclo_num = int(STATE.get("ciclo") or 0) + 1 if isinstance(globals().get("STATE"), dict) else 1
+        _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_num, img_b64)
+        if isinstance(globals().get("STATE"), dict):
+            import time
+            STATE["ciclo"] = max(int(STATE.get("ciclo") or 0), ciclo_num)
+            if not STATE.get("ultima_ciclo"):
+                STATE["ultima_ciclo"] = time.time()
     except Exception:
-        pass
+        try:
+            _rodar_ciclo_seguro(forcar_agora=True)
+        except Exception:
+            pass
 
