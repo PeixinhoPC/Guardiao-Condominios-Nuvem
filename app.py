@@ -1097,3 +1097,28 @@ threading.Thread(target=_keepalive, daemon=True).start()
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app:app", host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
+
+def garantir_captura_inicial():
+    arqs = listar_arquivos_monitor()
+    if not arqs:
+        return
+    for nome_hist in ("historico", "ocorrencias", "registros", "alertas"):
+        obj = globals().get(nome_hist)
+        if isinstance(obj, list) and len(obj) == 0:
+            for fn_nome in (
+                "gerar_nova_ocorrencia",
+                "registrar_ocorrencia_automatica",
+                "criar_ocorrencia_monitor",
+                "simular_ocorrencia",
+                "nova_ocorrencia",
+            ):
+                fn = globals().get(fn_nome)
+                if callable(fn):
+                    try:
+                        fn()
+                        break
+                    except TypeError:
+                        pass
+                    except Exception:
+                        pass
+            break
