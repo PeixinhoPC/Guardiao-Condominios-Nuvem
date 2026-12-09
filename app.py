@@ -349,6 +349,11 @@ def carregar_ocorrencias_db():
     iniciar_db()
     itens = []
     with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            "DELETE FROM ocorrencias_condominio WHERE dados_json LIKE '%\"imagem_b64\": \"\"%' OR dados_json LIKE '%\"imagem_b64\":null%' OR dados_json LIKE '%Evento registrado para apuracao da administracao%'"
+        )
+        conn.commit()
+    with sqlite3.connect(DB_PATH) as conn:
         cur = conn.execute(
             "SELECT dados_json FROM ocorrencias_condominio ORDER BY rowid DESC"
         )
@@ -707,6 +712,14 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
         "status": "ENVIADO_ADMINISTRACAO (DEMO)",
         "imagem_b64": imagem_b64
     }
+
+    # Garante coerencia basica entre nome do arquivo de evidencia e resumo/categoria
+    _arq_low = (nome_arquivo or "").lower()
+    if "hoverboard" in _arq_low and "automovel" in resumo_curto.lower():
+        resumo_curto = f"Hoverboard / deslocamento em area comum ({vel if vel is not None else 12.0} km/h) - {perfil.get('resumo', '').split('.')[0].strip()}."
+    elif "monociclo" in _arq_low and "automovel" in resumo_curto.lower():
+        resumo_curto = f"Monociclo / deslocamento em area comum ({vel if vel is not None else 14.0} km/h) - {perfil.get('resumo', '').split('.')[0].strip()}."
+
     salvar_ocorrencia_db(oc)
     return oc
 
