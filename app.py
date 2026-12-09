@@ -416,6 +416,42 @@ def _perfil_para_arquivo(arquivo_path: Path) -> dict:
     nome = arquivo_path.name
     low = nome.lower()
 
+    if "patins" in low:
+        return {
+            "camera_id": "CAM-T5-0512",
+            "local": "Ciclovia e passeio interno - Torre 5",
+            "categoria": "MOBILIDADE_PATINS",
+            "tipo_veiculo_leve": "PATINS",
+            "velocidade_estimada_kmh": None,
+            "limite_area_kmh": 6.0,
+            "limite_geral_mobilidade_kmh": 10.0,
+            "resumo": "Deslocamento de patins em area comum/ciclovia do condominio.",
+            "unidade": "TORRE 5 - AP 1102",
+            "responsavel": "FERNANDO ALVES (PROP.)",
+            "nivel_risco": "MEDIO",
+            "cor_fundo": (24, 46, 72),
+            "cor_destaque": (245, 158, 11),
+            "rotulo_alvo": "PATINS EM DESLOCAMENTO - AREA COMUM"
+        }
+
+    if "skate" in low:
+        return {
+            "camera_id": "CAM-T6-0618",
+            "local": "Praca e passeio interno - Torre 6",
+            "categoria": "MOBILIDADE_SKATE_PORTADO",
+            "tipo_veiculo_leve": "SKATE PORTADO",
+            "velocidade_estimada_kmh": None,
+            "limite_area_kmh": 6.0,
+            "limite_geral_mobilidade_kmh": 10.0,
+            "resumo": "Pessoa portando skate embaixo do braco em area comum (nao esta sobre o skate).",
+            "unidade": "TORRE 6 - AP 0401",
+            "responsavel": "RICARDO LIMA (PROP.)",
+            "nivel_risco": "BAIXO",
+            "cor_fundo": (24, 46, 72),
+            "cor_destaque": (59, 130, 246),
+            "rotulo_alvo": "SKATE PORTADO EM AREA COMUM"
+        }
+
     cenarios = [
         {
             "camera_id": "CAM-G1-0102",
@@ -482,54 +518,6 @@ def _perfil_para_arquivo(arquivo_path: Path) -> dict:
             "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: MOTOCICLETA - 33.0 KM/H"
         },
         {
-            "camera_id": "CAM-T6-0618",
-            "local": "Praca e passeio interno - Torre 6",
-            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-            "tipo_veiculo_leve": "SKATE EM DESLOCAMENTO",
-            "velocidade_estimada_kmh": 16.5,
-            "limite_area_kmh": 6.0,
-            "limite_geral_mobilidade_kmh": 10.0,
-            "resumo": "Skate em deslocamento acima da velocidade permitida na area comum do condominio.",
-            "unidade": "TORRE 6 - AP 0401",
-            "responsavel": "RICARDO LIMA (PROP.) | CONDUTOR: LUCAS LIMA",
-            "nivel_risco": "MEDIO",
-            "cor_fundo": (24, 46, 72),
-            "cor_destaque": (245, 158, 11),
-            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: SKATE - 16.5 KM/H"
-        },
-        {
-            "camera_id": "CAM-T3-0990",
-            "local": "Passarela e area de lazer - Torre 3",
-            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-            "tipo_veiculo_leve": "VEICULO DE RODAS PARALELAS EM DESLOCAMENTO",
-            "velocidade_estimada_kmh": 17.0,
-            "limite_area_kmh": 6.0,
-            "limite_geral_mobilidade_kmh": 10.0,
-            "resumo": "Veiculo com rodas paralelas em deslocamento acima da velocidade permitida no condominio.",
-            "unidade": "TORRE 3 - AP 1605",
-            "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR: RAISSA RIBEIRO DINIZ",
-            "nivel_risco": "ALTO",
-            "cor_fundo": (24, 46, 72),
-            "cor_destaque": (239, 68, 68),
-            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: RODAS PARALELAS - 17.0 KM/H"
-        },
-        {
-            "camera_id": "CAM-T5-0512",
-            "local": "Ciclovia e passeio interno - Torre 5",
-            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-            "tipo_veiculo_leve": "MONOCICLO ELETRICO (1 RODA) EM DESLOCAMENTO",
-            "velocidade_estimada_kmh": 22.5,
-            "limite_area_kmh": 6.0,
-            "limite_geral_mobilidade_kmh": 10.0,
-            "resumo": "Veiculo eletrico de 1 roda em deslocamento acima da velocidade permitida no condominio.",
-            "unidade": "TORRE 5 - AP 1102",
-            "responsavel": "FERNANDO ALVES (PROP.) | CONDUTOR: FERNANDO ALVES",
-            "nivel_risco": "ALTO",
-            "cor_fundo": (24, 46, 72),
-            "cor_destaque": (239, 68, 68),
-            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: 1 RODA ELETRICA - 22.5 KM/H"
-        },
-        {
             "camera_id": "CAM-T5-0510",
             "local": "Via interna e calcada - Torre 5",
             "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
@@ -548,8 +536,6 @@ def _perfil_para_arquivo(arquivo_path: Path) -> dict:
     ]
 
     if "bike" in low or "bicicleta" in low:
-        return cenarios[7]
-    if "skate" in low:
         return cenarios[4]
 
     try:
@@ -559,10 +545,6 @@ def _perfil_para_arquivo(arquivo_path: Path) -> dict:
         idx = sum(ord(c) for c in nome) % len(cenarios)
 
     return cenarios[idx]
-
-
-_ULTIMO_ARQUIVO_DETECCAO = None
-_ULTIMO_TIPO_DETECCAO = None
 
 def escolher_arquivo_sem_repeticao(arquivos: list[Path]) -> Path | None:
     import random
@@ -665,20 +647,34 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
     lim_geral = perfil.get("limite_geral_mobilidade_kmh", 10.0)
     lim_carro = perfil.get("limite_carros_kmh", 20.0)
     tipo_veic = perfil.get("tipo_veiculo_leve", "") or "VEICULO"
+    _arq_low = (nome_arquivo or "").lower()
 
-    vel_acima = False
-    if vel is not None:
-        try:
-            vel_acima = float(vel) > float(lim_area) or float(vel) > float(lim_geral)
-        except Exception:
-            vel_acima = True
-
-    if perfil.get("categoria") == "MOBILIDADE_VELOCIDADE_INCOMPATIVEL" or vel is not None:
-        resp_final = f"{resp_base} | CONDUZINDO: {tipo_veic} ({vel} km/h)"
-        resumo_curto = f"{tipo_veic} a {vel} km/h (limite {lim_area} km/h) - {perfil.get('resumo', '').split('.')[0].strip()}."
-    else:
+    if "patins" in _arq_low:
+        vel = None
+        vel_acima = False
         resp_final = resp_base
-        resumo_curto = perfil.get("resumo", "").split(".")[0].strip() or "Ocorrencia registrada."
+        resumo_curto = "Deslocamento de patins em area comum/ciclovia do condominio."
+        categoria_final = "MOBILIDADE_PATINS"
+    elif "skate" in _arq_low:
+        vel = None
+        vel_acima = False
+        resp_final = resp_base
+        resumo_curto = "Pessoa portando skate embaixo do braco em area comum (nao esta sobre o skate)."
+        categoria_final = "MOBILIDADE_SKATE_PORTADO"
+    else:
+        vel_acima = False
+        if vel is not None:
+            try:
+                vel_acima = float(vel) > float(lim_area) or float(vel) > float(lim_geral)
+            except Exception:
+                vel_acima = True
+        if perfil.get("categoria") == "MOBILIDADE_VELOCIDADE_INCOMPATIVEL" or vel is not None:
+            resp_final = f"{resp_base} | CONDUZINDO: {tipo_veic} ({vel} km/h)"
+            resumo_curto = f"{tipo_veic} a {vel} km/h (limite {lim_area} km/h) - {perfil.get('resumo', '').split('.')[0].strip()}."
+        else:
+            resp_final = resp_base
+            resumo_curto = perfil.get("resumo", "").split(".")[0].strip() or "Ocorrencia registrada."
+        categoria_final = perfil.get("categoria", "OCORRENCIA_DEMO")
 
     oc = {
         "id": f"OC-{agora.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6].upper()}",
@@ -691,12 +687,12 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
         "ciclo_num": ciclo_num,
         "modo_demonstracao": True,
         "aviso_demonstracao": AVISO_DEMONSTRACAO,
-        "categoria": perfil.get("categoria", "OCORRENCIA_DEMO"),
+        "categoria": categoria_final,
         "resumo": resumo_curto,
-        "dejeto_pet_detectado": bool(perfil.get("dejeto_pet_detectado", True)) if str(perfil.get("categoria", "")).startswith("PET_") else False,
+        "dejeto_pet_detectado": bool(perfil.get("dejeto_pet_detectado", True)) if str(categoria_final).startswith("PET_") else False,
         "xixi_ou_urina_detectado": bool(perfil.get("xixi_ou_urina_detectado", False)),
         "coco_ou_fezes_detectado": bool(perfil.get("coco_ou_fezes_detectado", False)),
-        "velocidade_estimada_kmh": vel if str(perfil.get("categoria", "")).startswith("MOBILIDADE_") else None,
+        "velocidade_estimada_kmh": vel if str(categoria_final).startswith("MOBILIDADE_") else None,
         "limite_area_kmh": lim_area,
         "limite_geral_mobilidade_kmh": lim_geral,
         "limite_carros_kmh": lim_carro,
@@ -712,19 +708,6 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
         "status": "ENVIADO_ADMINISTRACAO (DEMO)",
         "imagem_b64": imagem_b64
     }
-
-
-    _arq_low = (nome_arquivo or "").lower()
-    if "patins" in _arq_low:
-        resp_final = resp_base
-        resumo_curto = "Deslocamento de patins em area comum/ciclovia do condominio."
-    elif "skate" in _arq_low:
-        resp_final = resp_base
-        resumo_curto = "Pessoa portando skate embaixo do braco em area comum (nao esta sobre o skate)."
-    elif "hoverboard" in _arq_low and "automovel" in resumo_curto.lower():
-        resumo_curto = f"Hoverboard / deslocamento em area comum ({vel if vel is not None else 12.0} km/h) - {perfil.get('resumo', '').split('.')[0].strip()}."
-    elif "monociclo" in _arq_low and "automovel" in resumo_curto.lower():
-        resumo_curto = f"Monociclo / deslocamento em area comum ({vel if vel is not None else 14.0} km/h) - {perfil.get('resumo', '').split('.')[0].strip()}."
 
     salvar_ocorrencia_db(oc)
     return oc
@@ -976,7 +959,7 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     ultima = float(STATE.get("ultima_ciclo") or 0.0)
     if not forcar_agora and ultima > 0 and (agora - ultima) < intervalo:
         return None
-    if forcar_agora and ultima > 0 and (agora - ultima) < 10:
+    if forcar_agora and ultima > 0 and (agora - ultima) < 15:
         return None
     arq = _proximo_arquivo_aleatorio_sem_repeticao_imediata()
     if arq is None:
@@ -988,17 +971,13 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
         perfil.get("local", "AREA COMUM"),
         perfil.get("cor_destaque", (220, 50, 50)),
     )
-    perfil = _refinar_com_gemini_se_houver_chave(img_b64, perfil)
+    if not ("patins" in arq.name.lower() or "skate" in arq.name.lower()):
+        perfil = _refinar_com_gemini_se_houver_chave(img_b64, perfil)
     ciclo_atual = int(STATE.get("ciclo_num") or 0) + 1
     STATE["ultima_ciclo"] = agora
     STATE["ciclo_num"] = ciclo_atual
     oc = _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_atual, img_b64)
     return oc
-
-
-import asyncio
-_LOOP_TASK = None
-_ULTIMO_ERRO_LOOP = None
 
 async def _rodar_ciclo_seguro():
     global _ULTIMO_ERRO_LOOP
@@ -1050,21 +1029,25 @@ def calcular_quadro_eficiencia(ocorrencias: list) -> dict:
 @app.get("/api/estado")
 async def api_estado():
     try:
-        _forcar_inicial = (float(STATE.get("ultima_ciclo") or 0.0) == 0.0) or (len(carregar_ocorrencias_db()) == 0)
-        await ciclo_autonomo_nuvem(forcar_agora=_forcar_inicial)
         ocorrencias = carregar_ocorrencias_db()
+        if len(ocorrencias) == 0:
+            garantir_captura_inicial()
+            ocorrencias = carregar_ocorrencias_db()
+        else:
+            await ciclo_autonomo_nuvem(forcar_agora=False)
+            ocorrencias = carregar_ocorrencias_db()
         cadastros = listar_cadastros()
         arquivos = listar_arquivos_monitor()
-        decorrido = time.time() - float(STATE.get("ultima_ciclo") or time.time())
-        prox_seg = max(0, int(INTERVALO_SEG - decorrido))
+        decorrido = max(0.0, time.time() - float(STATE.get("ultima_ciclo") or time.time()))
+        prox_seg = max(0, min(180, int(180 - decorrido)))
         eficiencia = calcular_quadro_eficiencia(ocorrencias)
         return JSONResponse({
             "ok": True,
             "eficiencia": eficiencia,
             "modo_demonstracao": True,
             "aviso_demonstracao": AVISO_DEMONSTRACAO,
-            "intervalo_seg": INTERVALO_SEG,
-            "ciclo_num": STATE.get("ciclo_num", 0),
+            "intervalo_seg": 180,
+            "ciclo_num": STATE.get("ciclo_num", max(1, len(ocorrencias))),
             "prox_ciclo_seg": prox_seg,
             "total_imagens": len(arquivos),
             "imagens_disponiveis": [p.name for p in arquivos],
@@ -1073,7 +1056,6 @@ async def api_estado():
         })
     except Exception as exc:
         return JSONResponse({"ok": False, "erro": str(exc), "ocorrencias": [], "cadastros": []}, status_code=200)
-
 
 @app.post("/api/executar-agora")
 async def api_executar_agora():
@@ -1140,35 +1122,36 @@ if __name__ == "__main__":
     uvicorn.run("app:app", host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
 
 def garantir_captura_inicial():
+    global STATE
+    if not isinstance(STATE, dict):
+        STATE = {}
     try:
         ocs = carregar_ocorrencias_db()
         if ocs:
+            if not STATE.get("ultima_ciclo"):
+                STATE["ultima_ciclo"] = time.time()
+            if not STATE.get("ciclo_num"):
+                STATE["ciclo_num"] = 1
             return
         arqs = listar_arquivos_monitor()
         if not arqs:
             return
-        arq = escolher_arquivo_sem_repeticao(arqs) if "escolher_arquivo_sem_repeticao" in globals() else arqs[0]
+        arq = _proximo_arquivo_aleatorio_sem_repeticao_imediata() if "_proximo_arquivo_aleatorio_sem_repeticao_imediata" in globals() else arqs[0]
         if arq is None:
             return
-        perfil = dict(_perfil_para_arquivo(arq))
-        nome_low = (arq.name or "").lower()
-        if "patins" in nome_low:
-            perfil["categoria"] = "MOBILIDADE_PATINS"
-            perfil["resumo"] = "Pessoa em deslocamento de patins em area comum do condominio"
-            perfil["velocidade_estimada_kmh"] = None
-        elif "skate" in nome_low:
-            perfil["categoria"] = "MOBILIDADE_SKATE_PORTADO"
-            perfil["resumo"] = "Pessoa portando skate embaixo do braco em area comum (sem deslocamento sobre o skate)"
-            perfil["velocidade_estimada_kmh"] = None
-        img_b64 = _preparar_imagem_evidencia(arq, perfil) if "_preparar_imagem_evidencia" in globals() else ""
-        ciclo_num = 1
-        _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_num, img_b64)
-        if isinstance(globals().get("STATE"), dict):
-            agora = time.time()
-            STATE["ciclo"] = ciclo_num
-            STATE["ciclo_num"] = ciclo_num
-            STATE["ultima_ciclo"] = agora
-            STATE["ultimo_ciclo_ts"] = agora
+        perfil = _perfil_para_arquivo(arq)
+        img_b64 = _preparar_imagem_evidencia(
+            arq,
+            perfil.get("rotulo_alvo", "OCORRENCIA"),
+            perfil.get("local", "AREA COMUM"),
+            perfil.get("cor_destaque", (220, 50, 50)),
+        )
+        if not ("patins" in arq.name.lower() or "skate" in arq.name.lower()) and "_refinar_com_gemini_se_houver_chave" in globals():
+            perfil = _refinar_com_gemini_se_houver_chave(img_b64, perfil)
+        agora = time.time()
+        STATE["ciclo_num"] = 1
+        STATE["ultima_ciclo"] = agora
+        _montar_e_salvar_ocorrencia(perfil, arq.name, 1, img_b64)
     except Exception:
         pass
 
