@@ -713,9 +713,15 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
         "imagem_b64": imagem_b64
     }
 
-    # Garante coerencia basica entre nome do arquivo de evidencia e resumo/categoria
+
     _arq_low = (nome_arquivo or "").lower()
-    if "hoverboard" in _arq_low and "automovel" in resumo_curto.lower():
+    if "patins" in _arq_low:
+        resp_final = resp_base
+        resumo_curto = "Deslocamento de patins em area comum/ciclovia do condominio."
+    elif "skate" in _arq_low:
+        resp_final = resp_base
+        resumo_curto = "Pessoa portando skate embaixo do braco em area comum (nao esta sobre o skate)."
+    elif "hoverboard" in _arq_low and "automovel" in resumo_curto.lower():
         resumo_curto = f"Hoverboard / deslocamento em area comum ({vel if vel is not None else 12.0} km/h) - {perfil.get('resumo', '').split('.')[0].strip()}."
     elif "monociclo" in _arq_low and "automovel" in resumo_curto.lower():
         resumo_curto = f"Monociclo / deslocamento em area comum ({vel if vel is not None else 14.0} km/h) - {perfil.get('resumo', '').split('.')[0].strip()}."
@@ -965,7 +971,7 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     global STATE
     if not isinstance(STATE, dict):
         STATE = {}
-    intervalo = INTERVALO_SEG if "INTERVALO_SEG" in globals() else 180
+    intervalo = 180
     agora = time.time()
     ultima = float(STATE.get("ultima_ciclo") or 0.0)
     if not forcar_agora and ultima > 0 and (agora - ultima) < intervalo:
@@ -1005,7 +1011,7 @@ async def _rodar_ciclo_seguro():
         _ULTIMO_ERRO_LOOP = repr(exc)
 
 async def _loop_autonomo_3min():
-    intervalo = INTERVALO_SEG if "INTERVALO_SEG" in globals() else 180
+    intervalo = 180
     while True:
         await asyncio.sleep(intervalo)
         await _rodar_ciclo_seguro()
@@ -1144,18 +1150,25 @@ def garantir_captura_inicial():
         arq = escolher_arquivo_sem_repeticao(arqs) if "escolher_arquivo_sem_repeticao" in globals() else arqs[0]
         if arq is None:
             return
-        perfil = _perfil_para_arquivo(arq)
+        perfil = dict(_perfil_para_arquivo(arq))
+        nome_low = (arq.name or "").lower()
+        if "patins" in nome_low:
+            perfil["categoria"] = "MOBILIDADE_PATINS"
+            perfil["resumo"] = "Pessoa em deslocamento de patins em area comum do condominio"
+            perfil["velocidade_estimada_kmh"] = None
+        elif "skate" in nome_low:
+            perfil["categoria"] = "MOBILIDADE_SKATE_PORTADO"
+            perfil["resumo"] = "Pessoa portando skate embaixo do braco em area comum (sem deslocamento sobre o skate)"
+            perfil["velocidade_estimada_kmh"] = None
         img_b64 = _preparar_imagem_evidencia(arq, perfil) if "_preparar_imagem_evidencia" in globals() else ""
-        ciclo_num = int(STATE.get("ciclo") or 0) + 1 if isinstance(globals().get("STATE"), dict) else 1
+        ciclo_num = 1
         _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_num, img_b64)
         if isinstance(globals().get("STATE"), dict):
-            import time
-            STATE["ciclo"] = max(int(STATE.get("ciclo") or 0), ciclo_num)
-            if not STATE.get("ultima_ciclo"):
-                STATE["ultima_ciclo"] = time.time()
+            agora = time.time()
+            STATE["ciclo"] = ciclo_num
+            STATE["ciclo_num"] = ciclo_num
+            STATE["ultima_ciclo"] = agora
+            STATE["ultimo_ciclo_ts"] = agora
     except Exception:
-        try:
-            _rodar_ciclo_seguro(forcar_agora=True)
-        except Exception:
-            pass
+        pass
 
