@@ -347,28 +347,10 @@ def salvar_ocorrencia_db(oc: dict):
 
 def carregar_ocorrencias_db():
     iniciar_db()
-    lista = []
-    vistos = set()
-    ids_invalidos = []
     with sqlite3.connect(DB_PATH) as conn:
-        rows = conn.execute("SELECT id, dados_json FROM ocorrencias_condominio ORDER BY iso_dt DESC LIMIT 150").fetchall()
-        for row_id, dj in rows:
-            try:
-                item = json.loads(dj)
-                if not item.get("imagem_b64"):
-                    ids_invalidos.append((row_id,))
-                    continue
-                chave_dup = (item.get("data_hora", ""), item.get("arquivo_origem", ""), item.get("unidade", ""))
-                if chave_dup in vistos:
-                    continue
-                vistos.add(chave_dup)
-                lista.append(item)
-            except Exception:
-                ids_invalidos.append((row_id,))
-        if ids_invalidos:
-            conn.executemany("DELETE FROM ocorrencias_condominio WHERE id = ?", ids_invalidos)
-            conn.commit()
-    return lista
+        conn.execute("DELETE FROM ocorrencias_condominio")
+        conn.commit()
+    return []
 
 
 def cruzar_com_cadastro(unidade_sugerida: str, responsavel_sugerido: str, categoria: str, resumo: str):
@@ -393,6 +375,10 @@ def cruzar_com_cadastro(unidade_sugerida: str, responsavel_sugerido: str, catego
 
 
 def listar_arquivos_monitor() -> list[Path]:
+    bloqueados = {
+        "mobilidade_patinete_01.jpg",
+        "mobilidade_bike_01.jpg",
+    }
     candidatos = []
     if "MONITOR_DIR" in globals() and isinstance(MONITOR_DIR, Path) and MONITOR_DIR.exists():
         candidatos.append(MONITOR_DIR)
@@ -401,8 +387,11 @@ def listar_arquivos_monitor() -> list[Path]:
         candidatos.append(base_dir)
     for d in candidatos:
         arqs = [
-            p for p in sorted(d.iterdir())
-            if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+            f for f in sorted(d.iterdir())
+            if f.is_file()
+            and f.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+            and f.name.lower() not in bloqueados
+            and not any(k in f.name.lower() for k in ("carro", "veiculo", "moto", "auto", "pet", "coco", "xixi"))
         ]
         if arqs:
             return arqs
