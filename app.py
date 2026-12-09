@@ -349,13 +349,14 @@ def carregar_ocorrencias_db():
     iniciar_db()
     lista = []
     vistos = set()
+    ids_invalidos = []
     with sqlite3.connect(DB_PATH) as conn:
-        conn.execute("DELETE FROM ocorrencias_condominio WHERE dados_json NOT LIKE '%imagem_b64%' OR dados_json LIKE '%"imagem_b64": ""%'")
-        rows = conn.execute("SELECT dados_json FROM ocorrencias_condominio ORDER BY iso_dt DESC LIMIT 120").fetchall()
-        for (dj,) in rows:
+        rows = conn.execute("SELECT id, dados_json FROM ocorrencias_condominio ORDER BY iso_dt DESC LIMIT 150").fetchall()
+        for row_id, dj in rows:
             try:
                 item = json.loads(dj)
                 if not item.get("imagem_b64"):
+                    ids_invalidos.append((row_id,))
                     continue
                 chave_dup = (item.get("data_hora", ""), item.get("arquivo_origem", ""), item.get("unidade", ""))
                 if chave_dup in vistos:
@@ -363,7 +364,10 @@ def carregar_ocorrencias_db():
                 vistos.add(chave_dup)
                 lista.append(item)
             except Exception:
-                pass
+                ids_invalidos.append((row_id,))
+        if ids_invalidos:
+            conn.executemany("DELETE FROM ocorrencias_condominio WHERE id = ?", ids_invalidos)
+            conn.commit()
     return lista
 
 
