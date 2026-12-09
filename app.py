@@ -398,116 +398,179 @@ def listar_arquivos_monitor() -> list[Path]:
     return []
 
 def _perfil_para_arquivo(arquivo_path: Path) -> dict:
+    import hashlib
+
     nome = arquivo_path.name
     low = nome.lower()
-    if nome in PERFIS_IMAGENS_MONITOR:
-        perfil = dict(PERFIS_IMAGENS_MONITOR[nome])
-        perfil["resumo"] = perfil.get("resumo", "").split(".")[0].strip() + "."
-        return perfil
 
-    if "patins" in low:
-        return {
-            "camera_id": "CAM-T3-0990",
-            "local": "Passarela externa - Torre 3",
-            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-            "tipo_veiculo_leve": "PATINS",
-            "velocidade_estimada_kmh": 14.5,
-            "limite_area_kmh": 6.0,
-            "limite_geral_mobilidade_kmh": 10.0,
-            "resumo": "Patins em deslocamento acima do limite na passarela externa.",
-            "unidade": "TORRE 3 - AP 1605",
-            "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR: RAISSA RIBEIRO DINIZ",
+    cenarios = [
+        {
+            "camera_id": "CAM-G1-0102",
+            "local": "Estacionamento externo e patio - Setor A",
+            "categoria": "VEICULO_DESLOCAMENTO_ACIMA_LIMITE",
+            "tipo_veiculo_leve": "AUTOMOVEL EM DESLOCAMENTO",
+            "velocidade_estimada_kmh": 36.5,
+            "limite_area_kmh": 20.0,
+            "limite_geral_mobilidade_kmh": 20.0,
+            "resumo": "Automovel em deslocamento acima da velocidade permitida no estacionamento externo.",
+            "unidade": "TORRE 1 - AP 1402",
+            "responsavel": "ROBERTO COSTA (PROP.) | CONDUTOR: ROBERTO COSTA",
             "nivel_risco": "ALTO",
-            "cor_fundo": (24, 46, 72),
+            "cor_fundo": (45, 28, 36),
             "cor_destaque": (239, 68, 68),
-            "rotulo_alvo": "DEMO IA: PATINS - 14.5 KM/H - TORRE 3 AP 1605"
-        }
-    if "patinete" in low:
-        return {
-            "camera_id": "CAM-T2-0412",
-            "local": "Alameda central - Torre 2",
-            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-            "tipo_veiculo_leve": "PATINETE",
-            "velocidade_estimada_kmh": 18.0,
-            "limite_area_kmh": 6.0,
-            "limite_geral_mobilidade_kmh": 10.0,
-            "resumo": "Patinete eletrico acima do limite permitido na area de pedestres.",
-            "unidade": "TORRE 2 - AP 0904",
+            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: AUTOMOVEL - 36.5 KM/H"
+        },
+        {
+            "camera_id": "CAM-SS1-0204",
+            "local": "Rampa e garagem interna - Subsolo 1",
+            "categoria": "VEICULO_DESLOCAMENTO_ACIMA_LIMITE",
+            "tipo_veiculo_leve": "VEICULO EM GARAGEM INTERNA",
+            "velocidade_estimada_kmh": 28.0,
+            "limite_area_kmh": 15.0,
+            "limite_geral_mobilidade_kmh": 15.0,
+            "resumo": "Veiculo em deslocamento acima da velocidade permitida na rampa/garagem interna.",
+            "unidade": "TORRE 2 - AP 0803",
             "responsavel": "CARLOS HENRIQUE (PROP.) | CONDUTOR: CARLOS HENRIQUE",
             "nivel_risco": "ALTO",
-            "cor_fundo": (24, 46, 72),
+            "cor_fundo": (45, 28, 36),
             "cor_destaque": (239, 68, 68),
-            "rotulo_alvo": "DEMO IA: PATINETE - 18.0 KM/H - TORRE 2 AP 0904"
-        }
-    if "bike" in low or "bicicleta" in low:
-        return {
-            "camera_id": "CAM-T5-0510",
-            "local": "Ciclovia interna e passeio - Torre 5",
+            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: GARAGEM INTERNA - 28.0 KM/H"
+        },
+        {
+            "camera_id": "CAM-V1-0301",
+            "local": "Via interna de circulacao - Bloco Principal",
+            "categoria": "VEICULO_DESLOCAMENTO_ACIMA_LIMITE",
+            "tipo_veiculo_leve": "AUTOMOVEL EM VIA INTERNA",
+            "velocidade_estimada_kmh": 39.0,
+            "limite_area_kmh": 20.0,
+            "limite_geral_mobilidade_kmh": 20.0,
+            "resumo": "Automovel em deslocamento acima da velocidade permitida na via interna do condominio.",
+            "unidade": "TORRE 4 - AP 1201",
+            "responsavel": "MARCELO SOUZA (PROP.) | CONDUTOR: MARCELO SOUZA",
+            "nivel_risco": "ALTO",
+            "cor_fundo": (45, 28, 36),
+            "cor_destaque": (239, 68, 68),
+            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: VIA INTERNA - 39.0 KM/H"
+        },
+        {
+            "camera_id": "CAM-M1-0405",
+            "local": "Alameda e acesso interno - Torre 3",
             "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-            "tipo_veiculo_leve": "BICICLETA",
-            "velocidade_estimada_kmh": 19.5,
-            "limite_area_kmh": 6.0,
-            "limite_geral_mobilidade_kmh": 10.0,
-            "resumo": "Bicicleta em velocidade incompativel na area de circulacao interna.",
-            "unidade": "TORRE 5 - AP 1102",
-            "responsavel": "FERNANDO ALVES (PROP.) | CONDUTOR: FERNANDO ALVES",
+            "tipo_veiculo_leve": "MOTOCICLETA EM DESLOCAMENTO",
+            "velocidade_estimada_kmh": 33.0,
+            "limite_area_kmh": 15.0,
+            "limite_geral_mobilidade_kmh": 15.0,
+            "resumo": "Motocicleta em deslocamento acima da velocidade permitida na via interna.",
+            "unidade": "TORRE 3 - AP 0506",
+            "responsavel": "PAULO ANDRADE (PROP.) | CONDUTOR: PAULO ANDRADE",
             "nivel_risco": "ALTO",
             "cor_fundo": (24, 46, 72),
             "cor_destaque": (239, 68, 68),
-            "rotulo_alvo": "DEMO IA: BICICLETA - 19.5 KM/H - TORRE 5 AP 1102"
-        }
-    if "skate" in low or "hoverboard" in low or "monociclo" in low:
-        veic = "SKATE" if "skate" in low else ("HOVERBOARD" if "hoverboard" in low else "MONOCICLO")
-        return {
+            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: MOTOCICLETA - 33.0 KM/H"
+        },
+        {
             "camera_id": "CAM-T6-0618",
-            "local": "Praca interna - Torre 6",
+            "local": "Praca e passeio interno - Torre 6",
             "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-            "tipo_veiculo_leve": veic,
-            "velocidade_estimada_kmh": 15.0,
+            "tipo_veiculo_leve": "SKATE EM DESLOCAMENTO",
+            "velocidade_estimada_kmh": 16.5,
             "limite_area_kmh": 6.0,
             "limite_geral_mobilidade_kmh": 10.0,
-            "resumo": f"{veic.title()} acima do limite na praca de convivencia.",
+            "resumo": "Skate em deslocamento acima da velocidade permitida na area comum do condominio.",
             "unidade": "TORRE 6 - AP 0401",
             "responsavel": "RICARDO LIMA (PROP.) | CONDUTOR: LUCAS LIMA",
             "nivel_risco": "MEDIO",
             "cor_fundo": (24, 46, 72),
             "cor_destaque": (245, 158, 11),
-            "rotulo_alvo": f"DEMO IA: {veic} - 15.0 KM/H - TORRE 6 AP 0401"
-        }
-    if "carro" in low or "veiculo" in low or "auto" in low:
-        return {
-            "camera_id": "CAM-G1-0101",
-            "local": "Via interna e acesso garagem - Torre 1",
-            "categoria": "VEICULO_IRREGULAR_OU_EXCESSO",
-            "tipo_veiculo_leve": "CARRO",
-            "velocidade_estimada_kmh": 34.0,
-            "limite_area_kmh": 20.0,
-            "limite_geral_mobilidade_kmh": 20.0,
-            "resumo": "Veiculo automotor acima de 20 km/h ou parado em area proibida.",
-            "unidade": "TORRE 1 - AP 1503",
-            "responsavel": "ROBERTO COSTA (PROP.) | CONDUTOR: ROBERTO COSTA",
+            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: SKATE - 16.5 KM/H"
+        },
+        {
+            "camera_id": "CAM-T3-0990",
+            "local": "Passarela e area de lazer - Torre 3",
+            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
+            "tipo_veiculo_leve": "VEICULO DE RODAS PARALELAS EM DESLOCAMENTO",
+            "velocidade_estimada_kmh": 17.0,
+            "limite_area_kmh": 6.0,
+            "limite_geral_mobilidade_kmh": 10.0,
+            "resumo": "Veiculo com rodas paralelas em deslocamento acima da velocidade permitida no condominio.",
+            "unidade": "TORRE 3 - AP 1605",
+            "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | CONDUTOR: RAISSA RIBEIRO DINIZ",
             "nivel_risco": "ALTO",
-            "cor_fundo": (45, 28, 36),
+            "cor_fundo": (24, 46, 72),
             "cor_destaque": (239, 68, 68),
-            "rotulo_alvo": "DEMO IA: CARRO - 34.0 KM/H - TORRE 1 AP 1503"
-        }
+            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: RODAS PARALELAS - 17.0 KM/H"
+        },
+        {
+            "camera_id": "CAM-T5-0512",
+            "local": "Ciclovia e passeio interno - Torre 5",
+            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
+            "tipo_veiculo_leve": "MONOCICLO ELETRICO (1 RODA) EM DESLOCAMENTO",
+            "velocidade_estimada_kmh": 22.5,
+            "limite_area_kmh": 6.0,
+            "limite_geral_mobilidade_kmh": 10.0,
+            "resumo": "Veiculo eletrico de 1 roda em deslocamento acima da velocidade permitida no condominio.",
+            "unidade": "TORRE 5 - AP 1102",
+            "responsavel": "FERNANDO ALVES (PROP.) | CONDUTOR: FERNANDO ALVES",
+            "nivel_risco": "ALTO",
+            "cor_fundo": (24, 46, 72),
+            "cor_destaque": (239, 68, 68),
+            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: 1 RODA ELETRICA - 22.5 KM/H"
+        },
+        {
+            "camera_id": "CAM-T5-0510",
+            "local": "Via interna e calcada - Torre 5",
+            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
+            "tipo_veiculo_leve": "ADOLESCENTE DE BICICLETA EM CONDOMINIO",
+            "velocidade_estimada_kmh": 21.0,
+            "limite_area_kmh": 6.0,
+            "limite_geral_mobilidade_kmh": 10.0,
+            "resumo": "Adolescente de bicicleta em deslocamento acima da velocidade permitida no condominio.",
+            "unidade": "TORRE 5 - AP 0704",
+            "responsavel": "JULIO CESAR (PROP.) | CONDUTOR: ADOLESCENTE (TORRE 5 - AP 0704)",
+            "nivel_risco": "ALTO",
+            "cor_fundo": (24, 46, 72),
+            "cor_destaque": (239, 68, 68),
+            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: BICICLETA - 21.0 KM/H"
+        },
+    ]
 
-    e_xixi = "xixi" in low
-    return {
-        "camera_id": "CAM-T3-0990",
-        "local": "Area comum externa - Torre 3",
-        "categoria": "PET_DEJETO_LIQUIDO" if e_xixi else "PET_DEJETO_COCO",
-        "resumo": "Pet com descarte liquido em area comum." if e_xixi else "Pet com dejeto solido sem recolhimento na area comum.",
-        "unidade": "TORRE 3 - AP 1605",
-        "responsavel": "CLEBER DINIZ CAVALCANTE (PROP.) | RESPONSAVEL PET: RAISSA RIBEIRO DINIZ",
-        "dejeto_pet_detectado": True,
-        "xixi_ou_urina_detectado": e_xixi,
-        "coco_ou_fezes_detectado": not e_xixi,
-        "nivel_risco": "MEDIO" if e_xixi else "ALTO",
-        "cor_fundo": (24, 46, 72) if e_xixi else (22, 58, 36),
-        "cor_destaque": (245, 158, 11) if e_xixi else (239, 68, 68),
-        "rotulo_alvo": f"DEMO IA: PET - {nome}"
-    }
+    if "bike" in low or "bicicleta" in low:
+        return cenarios[7]
+    if "skate" in low:
+        return cenarios[4]
+
+    try:
+        digest = hashlib.sha256(arquivo_path.read_bytes()).hexdigest()
+        idx = int(digest[:12], 16) % len(cenarios)
+    except Exception:
+        idx = sum(ord(c) for c in nome) % len(cenarios)
+
+    return cenarios[idx]
+
+
+_ULTIMO_ARQUIVO_DETECCAO = None
+_ULTIMO_TIPO_DETECCAO = None
+
+def escolher_arquivo_sem_repeticao(arquivos: list[Path]) -> Path | None:
+    import random
+    global _ULTIMO_ARQUIVO_DETECCAO, _ULTIMO_TIPO_DETECCAO
+    if not arquivos:
+        return None
+    if len(arquivos) == 1:
+        _ULTIMO_ARQUIVO_DETECCAO = arquivos[0].name
+        _ULTIMO_TIPO_DETECCAO = _perfil_para_arquivo(arquivos[0]).get("tipo_veiculo_leve")
+        return arquivos[0]
+
+    candidatos_sem_arq = [a for a in arquivos if a.name != _ULTIMO_ARQUIVO_DETECCAO] or list(arquivos)
+    candidatos_sem_tipo = [
+        a for a in candidatos_sem_arq
+        if _perfil_para_arquivo(a).get("tipo_veiculo_leve") != _ULTIMO_TIPO_DETECCAO
+    ]
+    pool = candidatos_sem_tipo if candidatos_sem_tipo else candidatos_sem_arq
+    escolhido = random.choice(pool)
+    _ULTIMO_ARQUIVO_DETECCAO = escolhido.name
+    _ULTIMO_TIPO_DETECCAO = _perfil_para_arquivo(escolhido).get("tipo_veiculo_leve")
+    return escolhido
 
 
 def _preparar_imagem_evidencia(arquivo_path: Path, rotulo_alvo: str, local: str, cor_destaque: tuple) -> str:
