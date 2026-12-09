@@ -857,7 +857,21 @@ async function atualizar() {
         "Ciclo #" + (d.ciclo_num ?? 0) +
         " | Intervalo: " + (d.intervalo_seg ?? 180) + "s (3 min)" +
         " | Imagens: " + (d.total_imagens ?? 0) +
-        " | Proximo ciclo em ~" + (d.prox_ciclo_seg ?? 180) + "s";
+        " | Proximo ciclo em ~" + (() => {
+          let pSeg = Math.max(0, Math.min(180, Number(d.prox_ciclo_seg ?? 180)));
+          if (window.__proxRestanteLocal !== undefined && window.__proxRestanteLocal > 0 && pSeg > window.__proxRestanteLocal + 2) {
+            pSeg = window.__proxRestanteLocal;
+          }
+          window.__proxRestanteLocal = pSeg;
+          if (!window.__timerRegressivo180) {
+            window.__timerRegressivo180 = setInterval(() => {
+              if (typeof window.__proxRestanteLocal === "number" && window.__proxRestanteLocal > 0) {
+                window.__proxRestanteLocal -= 1;
+              }
+            }, 1000);
+          }
+          return window.__proxRestanteLocal;
+        })() + "s";
     }
     renderEficiencia(d.eficiencia);
     const ocs = d.ocorrencias || [];
