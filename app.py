@@ -994,8 +994,11 @@ async def _loop_autonomo_3min():
     while True:
         await asyncio.sleep(intervalo)
         await _rodar_ciclo_seguro()
+
+
 @app.on_event("startup")
 async def _on_startup():
+    garantir_captura_inicial()
     asyncio.create_task(_loop_autonomo_3min())
 
 
