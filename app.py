@@ -894,7 +894,7 @@ setInterval(atualizar, 3000);
   function ligarBotaoCapturar() {
     const els = Array.from(document.querySelectorAll("button, a, input[type='button'], input[type='submit'], [role='button']"));
     for (const el of els) {
-      const rotulo = (el.innerText || el.textContent || el.value || "").replace(/\s+/g, " ").trim().toLowerCase();
+      const rotulo = (el.innerText || el.textContent || el.value || "").replace(/\\s+/g, " ").trim().toLowerCase();
       if (rotulo.includes("capturar") && rotulo.includes("analisar")) {
         el.disabled = false;
         el.removeAttribute("disabled");
@@ -1290,11 +1290,19 @@ async def api_capturar_agora():
     if isinstance(STATE, dict):
         STATE["ciclo_num"] = int(STATE.get("ciclo_num") or 0) + 1
         ocs_atual = STATE.get("ocorrencias") if isinstance(STATE.get("ocorrencias"), list) else []
-        if oc and isinstance(oc, dict):
+        if not oc and ocs_atual:
+            oc = ocs_atual[0]
+        if not oc and callable(globals().get("garantir_captura_inicial")):
+            try:
+                globals()["garantir_captura_inicial"]()
+                ocs_atual = STATE.get("ocorrencias") if isinstance(STATE.get("ocorrencias"), list) else []
+                oc = ocs_atual[0] if ocs_atual else None
+            except Exception:
+                pass
+        if isinstance(oc, dict):
             STATE["ocorrencias"] = [oc]
         elif len(ocs_atual) > 1:
             STATE["ocorrencias"] = ocs_atual[:1]
-    _forcar_unica_ocorrencia_ativa()
     ocs = STATE.get("ocorrencias") if isinstance(STATE, dict) and isinstance(STATE.get("ocorrencias"), list) else []
     return {
         "ok": True,
@@ -1305,6 +1313,7 @@ async def api_capturar_agora():
     }
 
 # === ROTA_CAPTURAR_AGORA_FIM ===
+
 
 
 if __name__ == "__main__":
