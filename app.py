@@ -888,6 +888,50 @@ async function criarCadastro(ev) {
 atualizar();
 setInterval(atualizar, 3000);
 </script>
+
+<script>
+(function() {
+  function ligarBotaoCapturar() {
+    const els = Array.from(document.querySelectorAll("button, a, input[type='button'], input[type='submit'], [role='button']"));
+    for (const el of els) {
+      const rotulo = (el.innerText || el.textContent || el.value || "").replace(/\s+/g, " ").trim().toLowerCase();
+      if (rotulo.includes("capturar") && rotulo.includes("analisar")) {
+        el.disabled = false;
+        el.removeAttribute("disabled");
+        if (el.dataset.capturaLigada === "1") continue;
+        el.dataset.capturaLigada = "1";
+        el.addEventListener("click", async function(ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          ev.stopImmediatePropagation();
+          const orig = el.innerText;
+          el.disabled = true;
+          el.innerText = "Analisando...";
+          try {
+            const resp = await fetch("/api/capturar", { method: "POST" });
+            await resp.json();
+            if (typeof atualizarEstado === "function") {
+              await atualizarEstado();
+            } else if (typeof carregarEstado === "function") {
+              await carregarEstado();
+            } else {
+              window.location.reload();
+            }
+          } catch (e) {
+            console.error("Erro ao capturar:", e);
+          } finally {
+            el.disabled = false;
+            el.innerText = orig || "Capturar / Analisar Agora";
+          }
+        }, true);
+      }
+    }
+  }
+  document.addEventListener("DOMContentLoaded", ligarBotaoCapturar);
+  setInterval(ligarBotaoCapturar, 1000);
+})();
+</script>
+
 </body>
 </html>"""
     return HTMLResponse(content=html)
@@ -1240,19 +1284,28 @@ async def relatorio_txt():
 @app.api_route("/api/analisar-agora", methods=["GET", "POST"])
 @app.api_route("/api/capturar-agora", methods=["GET", "POST"])
 async def api_capturar_agora():
-    _forcar_unica_ocorrencia_ativa()
+    if isinstance(STATE, dict):
+        STATE["ultima_ciclo"] = 0.0
     oc = await ciclo_autonomo_nuvem(forcar_agora=True)
+    if isinstance(STATE, dict):
+        STATE["ciclo_num"] = int(STATE.get("ciclo_num") or 0) + 1
+        ocs_atual = STATE.get("ocorrencias") if isinstance(STATE.get("ocorrencias"), list) else []
+        if oc and isinstance(oc, dict):
+            STATE["ocorrencias"] = [oc]
+        elif len(ocs_atual) > 1:
+            STATE["ocorrencias"] = ocs_atual[:1]
     _forcar_unica_ocorrencia_ativa()
     ocs = STATE.get("ocorrencias") if isinstance(STATE, dict) and isinstance(STATE.get("ocorrencias"), list) else []
     return {
         "ok": True,
         "ciclo_num": STATE.get("ciclo_num", 0) if isinstance(STATE, dict) else 0,
-        "ocorrencia": oc or (ocs[0] if ocs else None),
+        "ocorrencia": ocs[0] if ocs else oc,
         "ocorrencias": ocs[:1],
         "ultimo_erro": globals().get("_ULTIMO_ERRO_LOOP", ""),
     }
 
 # === ROTA_CAPTURAR_AGORA_FIM ===
+
 
 if __name__ == "__main__":
     import uvicorn
