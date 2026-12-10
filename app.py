@@ -247,6 +247,7 @@ TERMOS_BLOQUEADOS_VISAO = (
 )
 
 
+_ULTIMO_ERRO_LOOP = ""
 def agora_br() -> datetime:
     return datetime.now(TZ_BR)
 
