@@ -1044,6 +1044,10 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
         oc = _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_atual, img_b64)
         if isinstance(oc, dict):
             STATE["ocorrencias"] = [oc]
+        usados = list(STATE.get("arquivos_usados") or [])
+        if arq.name not in usados:
+            usados.append(arq.name)
+        STATE["arquivos_usados"] = usados
         return oc
     except Exception as exc:
         _ULTIMO_ERRO_LOOP = f"{type(exc).__name__}: {exc}"
