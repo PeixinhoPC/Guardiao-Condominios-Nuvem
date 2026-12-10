@@ -1134,6 +1134,7 @@ async def api_estado():
         if len(_ocs_now) == 0 and len(_arqs_now) == 0 and int(STATE.get("ciclo_num") or 0) == 0:
             await ciclo_autonomo_nuvem(forcar_agora=True)
     _forcar_unica_ocorrencia_ativa()
+
     _forcar_unica_ocorrencia_ativa()
     garantir_captura_inicial()
     ocs = carregar_ocorrencias_db()
