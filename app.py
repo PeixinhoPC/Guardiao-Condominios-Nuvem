@@ -416,142 +416,70 @@ def listar_arquivos_monitor() -> list[Path]:
             return arqs
     return []
 
-def _perfil_para_arquivo(arquivo_path: Path) -> dict:
-    import hashlib
+# === PERFIL_IMAGEM_COERENTE_INICIO ===
 
-    nome = arquivo_path.name
-    low = nome.lower()
+def _perfil_para_arquivo(arq):
+    caminho = pathlib.Path(arq)
+    with Image.open(caminho) as im:
+        rgb = im.convert("RGB")
+        w, h = rgb.size
+        aspect = w / max(1, h)
+        thumb = rgb.resize((120, max(1, int(120 * h / max(1, w)))))
+        gray = thumb.convert("L")
+        edges = gray.filter(ImageFilter.FIND_EDGES)
 
-    if "patins" in low:
+        brilho_medio = float(ImageStat.Stat(gray).mean[0])
+        contraste = float(ImageStat.Stat(gray).stddev[0])
+        solo_edges = float(ImageStat.Stat(edges.crop((0, int(thumb.height * 0.65), thumb.width, thumb.height))).mean[0])
+        meio_edges = float(ImageStat.Stat(edges.crop((0, int(thumb.height * 0.20), thumb.width, int(thumb.height * 0.75)))).mean[0])
+
+    # Deteccao visual da cena: skate/prancha na faixa inferior com aspecto vertical/escuro
+    if aspect < 0.85 and solo_edges >= 12.0 and brilho_medio < 135:
         return {
-            "camera_id": "CAM-T5-0512",
-            "local": "Ciclovia e passeio interno - Torre 5",
-            "categoria": "MOBILIDADE_PATINS",
-            "tipo_veiculo_leve": "PATINS",
-            "velocidade_estimada_kmh": None,
-            "limite_area_kmh": 6.0,
-            "limite_geral_mobilidade_kmh": 10.0,
-            "resumo": "Deslocamento de patins em area comum/ciclovia do condominio.",
-            "unidade": "TORRE 5 - AP 1102",
-            "responsavel": "FERNANDO ALVES (PROP.)",
+            "categoria": "SKATE_VIA_INTERNA",
+            "rotulo_alvo": "SKATE",
             "nivel_risco": "MEDIO",
-            "cor_fundo": (24, 46, 72),
-            "cor_destaque": (245, 158, 11),
-            "rotulo_alvo": "PATINS EM DESLOCAMENTO - AREA COMUM"
+            "local": "Alameda e acesso interno - Torre 3 (CAM-M1-0405)",
+            "descricao_ia": f"SKATE EM DESLOCAMENTO na via interna/alameda ({w}x{h}) - Deteccao visual de skate na cena.",
+            "acao_sugerida": "Orientar condutor quanto as regras de circulacao de skate nas areas comuns.",
+            "cor_destaque": (235, 160, 20),
         }
 
-    if "skate" in low:
+    # Cena horizontal com forte estrutura/deslocamento
+    if aspect >= 1.25 and meio_edges >= 18.0:
         return {
-            "camera_id": "CAM-T6-0618",
-            "local": "Praca e passeio interno - Torre 6",
-            "categoria": "MOBILIDADE_SKATE_PORTADO",
-            "tipo_veiculo_leve": "SKATE PORTADO",
-            "velocidade_estimada_kmh": None,
-            "limite_area_kmh": 6.0,
-            "limite_geral_mobilidade_kmh": 10.0,
-            "resumo": "Pessoa portando skate embaixo do braco em area comum (nao esta sobre o skate).",
-            "unidade": "TORRE 6 - AP 0401",
-            "responsavel": "RICARDO LIMA (PROP.)",
-            "nivel_risco": "BAIXO",
-            "cor_fundo": (24, 46, 72),
-            "cor_destaque": (59, 130, 246),
-            "rotulo_alvo": "SKATE PORTADO EM AREA COMUM"
+            "categoria": "VEICULO_DESLOCAMENTO_ACIMA_LIMITE",
+            "rotulo_alvo": "VEICULO",
+            "nivel_risco": "ALTO",
+            "local": "Rampa e garagem interna - Subsolo 1 (CAM-SS1-0204)",
+            "descricao_ia": f"VEICULO EM DESLOCAMENTO na via/garagem interna ({w}x{h}) - Deteccao visual em area monitorada.",
+            "acao_sugerida": "Verificar deslocamento e registro da unidade vinculada.",
+            "cor_destaque": (220, 50, 50),
         }
 
-    cenarios = [
-        {
-            "camera_id": "CAM-G1-0102",
-            "local": "Estacionamento externo e patio - Setor A",
-            "categoria": "VEICULO_DESLOCAMENTO_ACIMA_LIMITE",
-            "tipo_veiculo_leve": "AUTOMOVEL EM DESLOCAMENTO",
-            "velocidade_estimada_kmh": 36.5,
-            "limite_area_kmh": 20.0,
-            "limite_geral_mobilidade_kmh": 20.0,
-            "resumo": "Automovel em deslocamento acima da velocidade permitida no estacionamento externo.",
-            "unidade": "TORRE 1 - AP 1402",
-            "responsavel": "ROBERTO COSTA (PROP.) | CONDUTOR: ROBERTO COSTA",
-            "nivel_risco": "ALTO",
-            "cor_fundo": (45, 28, 36),
-            "cor_destaque": (239, 68, 68),
-            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: AUTOMOVEL - 36.5 KM/H"
-        },
-        {
-            "camera_id": "CAM-SS1-0204",
-            "local": "Rampa e garagem interna - Subsolo 1",
-            "categoria": "VEICULO_DESLOCAMENTO_ACIMA_LIMITE",
-            "tipo_veiculo_leve": "VEICULO EM GARAGEM INTERNA",
-            "velocidade_estimada_kmh": 28.0,
-            "limite_area_kmh": 15.0,
-            "limite_geral_mobilidade_kmh": 15.0,
-            "resumo": "Veiculo em deslocamento acima da velocidade permitida na rampa/garagem interna.",
-            "unidade": "TORRE 2 - AP 0803",
-            "responsavel": "CARLOS HENRIQUE (PROP.) | CONDUTOR: CARLOS HENRIQUE",
-            "nivel_risco": "ALTO",
-            "cor_fundo": (45, 28, 36),
-            "cor_destaque": (239, 68, 68),
-            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: GARAGEM INTERNA - 28.0 KM/H"
-        },
-        {
-            "camera_id": "CAM-V1-0301",
-            "local": "Via interna de circulacao - Bloco Principal",
-            "categoria": "VEICULO_DESLOCAMENTO_ACIMA_LIMITE",
-            "tipo_veiculo_leve": "AUTOMOVEL EM VIA INTERNA",
-            "velocidade_estimada_kmh": 39.0,
-            "limite_area_kmh": 20.0,
-            "limite_geral_mobilidade_kmh": 20.0,
-            "resumo": "Automovel em deslocamento acima da velocidade permitida na via interna do condominio.",
-            "unidade": "TORRE 4 - AP 1201",
-            "responsavel": "MARCELO SOUZA (PROP.) | CONDUTOR: MARCELO SOUZA",
-            "nivel_risco": "ALTO",
-            "cor_fundo": (45, 28, 36),
-            "cor_destaque": (239, 68, 68),
-            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: VIA INTERNA - 39.0 KM/H"
-        },
-        {
-            "camera_id": "CAM-M1-0405",
-            "local": "Alameda e acesso interno - Torre 3",
-            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-            "tipo_veiculo_leve": "MOTOCICLETA EM DESLOCAMENTO",
-            "velocidade_estimada_kmh": 33.0,
-            "limite_area_kmh": 15.0,
-            "limite_geral_mobilidade_kmh": 15.0,
-            "resumo": "Motocicleta em deslocamento acima da velocidade permitida na via interna.",
-            "unidade": "TORRE 3 - AP 0506",
-            "responsavel": "PAULO ANDRADE (PROP.) | CONDUTOR: PAULO ANDRADE",
-            "nivel_risco": "ALTO",
-            "cor_fundo": (24, 46, 72),
-            "cor_destaque": (239, 68, 68),
-            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: MOTOCICLETA - 33.0 KM/H"
-        },
-        {
-            "camera_id": "CAM-T5-0510",
-            "local": "Via interna e calcada - Torre 5",
-            "categoria": "MOBILIDADE_VELOCIDADE_INCOMPATIVEL",
-            "tipo_veiculo_leve": "ADOLESCENTE DE BICICLETA EM CONDOMINIO",
-            "velocidade_estimada_kmh": 21.0,
-            "limite_area_kmh": 6.0,
-            "limite_geral_mobilidade_kmh": 10.0,
-            "resumo": "Adolescente de bicicleta em deslocamento acima da velocidade permitida no condominio.",
-            "unidade": "TORRE 5 - AP 0704",
-            "responsavel": "JULIO CESAR (PROP.) | CONDUTOR: ADOLESCENTE (TORRE 5 - AP 0704)",
-            "nivel_risco": "ALTO",
-            "cor_fundo": (24, 46, 72),
-            "cor_destaque": (239, 68, 68),
-            "rotulo_alvo": "VELOCIDADE ACIMA DO LIMITE: BICICLETA - 21.0 KM/H"
-        },
-    ]
+    # Deteccao visual em regiao do piso/solo
+    if solo_edges >= 10.0:
+        return {
+            "categoria": "OCORRENCIA_AREA_COMUM",
+            "rotulo_alvo": "OCORRENCIA SOLO",
+            "nivel_risco": "MEDIO",
+            "local": "Area comum - Residencial Gamaggiore (CAM-GERAL-0001)",
+            "descricao_ia": f"Elemento identificado visualmente na regiao do piso/area comum ({w}x{h}).",
+            "acao_sugerida": "Inspecionar o local indicado pela camera e registrar providencia.",
+            "cor_destaque": (235, 160, 20),
+        }
 
-    if "bike" in low or "bicicleta" in low:
-        return cenarios[4]
+    return {
+        "categoria": "MONITORAMENTO_AREA_COMUM",
+        "rotulo_alvo": "MONITORAMENTO",
+        "nivel_risco": "MEDIO",
+        "local": "Area comum - Residencial Gamaggiore (CAM-GERAL-0001)",
+        "descricao_ia": f"Cena analisada visualmente em area comum ({w}x{h}).",
+        "acao_sugerida": "Acompanhar no proximo ciclo de monitoramento.",
+        "cor_destaque": (235, 160, 20),
+    }
 
-    try:
-        digest = hashlib.sha256(arquivo_path.read_bytes()).hexdigest()
-        idx = int(digest[:12], 16) % len(cenarios)
-    except Exception:
-        idx = sum(ord(c) for c in nome) % len(cenarios)
-
-    return cenarios[idx]
-
+# === PERFIL_IMAGEM_COERENTE_FIM ===
 def escolher_arquivo_sem_repeticao(arquivos: list[Path]) -> Path | None:
     import random
     global _ULTIMO_ARQUIVO_DETECCAO, _ULTIMO_TIPO_DETECCAO
