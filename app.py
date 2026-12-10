@@ -1121,6 +1121,13 @@ threading.Thread(target=_keepalive, daemon=True).start()
 @app.get("/api/estado")
 async def api_estado():
     _forcar_unica_ocorrencia_ativa()
+    if isinstance(STATE, dict):
+        _ocs_now = STATE.get("ocorrencias") if isinstance(STATE.get("ocorrencias"), list) else []
+        _arqs_now = STATE.get("arquivadas") if isinstance(STATE.get("arquivadas"), list) else []
+        if len(_ocs_now) == 0 and len(_arqs_now) == 0 and int(STATE.get("ciclo_num") or 0) == 0:
+            await ciclo_autonomo_nuvem(forcar_agora=True)
+    _forcar_unica_ocorrencia_ativa()
+    _forcar_unica_ocorrencia_ativa()
     garantir_captura_inicial()
     ocs = carregar_ocorrencias_db()
     cads = listar_cadastros()
