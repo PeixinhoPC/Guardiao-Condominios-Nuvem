@@ -1,3 +1,4 @@
+import pathlib
 import asyncio
 import base64
 import json
@@ -365,7 +366,7 @@ def carregar_ocorrencias_db():
                     itens.append(obj)
             except Exception:
                 pass
-    return itens
+    return (itens)[:1] if isinstance(itens, list) else itens
 
 def cruzar_com_cadastro(unidade_sugerida: str, responsavel_sugerido: str, categoria: str, resumo: str):
     cadastros = listar_cadastros()
