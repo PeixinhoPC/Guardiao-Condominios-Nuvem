@@ -717,31 +717,8 @@ def _montar_e_salvar_ocorrencia(perfil: dict, nome_arquivo: str, ciclo_num: int,
     salvar_ocorrencia_db(oc)
     return oc
 
-def _proximo_arquivo_aleatorio_sem_repeticao_imediata() -> Path | None:
-    arquivos = listar_arquivos_monitor()
-    if not arquivos:
-        return None
-    if len(arquivos) == 1:
-        return arquivos[0]
-    recentes = set()
-    try:
-        ocs = carregar_ocorrencias_db()
-        janela = max(1, min(len(arquivos) - 1, 5))
-        recentes = {str(o.get("arquivo_origem", "") or "") for o in ocs[:janela]}
-    except Exception:
-        recentes = set()
-    opcoes = [a for a in arquivos if a.name not in recentes]
-    if not opcoes:
-        ultima = ""
-        try:
-            ocs = carregar_ocorrencias_db()
-            if ocs:
-                ultima = str(ocs[0].get("arquivo_origem", "") or "")
-        except Exception:
-            ultima = ""
-        opcoes = [a for a in arquivos if a.name != ultima] or arquivos
-    return random.choice(opcoes)
-
+def _proximo_arquivo_aleatorio_sem_repeticao_imediata():
+    return _sortear_imagem_sem_repeticao_geral()
 
 def _montar_texto_relatorio_txt() -> str:
     agora = agora_br().strftime("%d/%m/%Y %H:%M:%S")
@@ -1001,12 +978,76 @@ def _arquivos_ja_vistos_set(estado_dict):
                     vistos.add(str(arq_nome).strip())
     return vistos
 
+# === SORTEIO_UNICO_SEM_REPETICAO_INICIO ===
+
+_POOL_IMAGENS_GERAL = []
+_FILA_IMAGENS_GERAL = []
+_USADOS_IMAGENS_GERAL = set()
+
+def _coletar_todas_imagens_qualquer_categoria():
+    exts = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+    base_dir = pathlib.Path(__file__).resolve().parent
+    ignorar = {"__pycache__", ".git", ".venv", "venv", "node_modules"}
+    encontradas = []
+    for arq in base_dir.rglob("*"):
+        if not arq.is_file():
+            continue
+        if arq.suffix.lower() not in exts:
+            continue
+        if any(part in ignorar for part in arq.parts):
+            continue
+        encontradas.append(arq.resolve())
+    encontradas.sort(key=lambda x: str(x).lower())
+    return encontradas
+
+def _sortear_imagem_sem_repeticao_geral():
+    global _POOL_IMAGENS_GERAL, _FILA_IMAGENS_GERAL, _USADOS_IMAGENS_GERAL
+    pool_atual = _coletar_todas_imagens_qualquer_categoria()
+    if not pool_atual:
+        return None
+    if [str(x) for x in _POOL_IMAGENS_GERAL] != [str(x) for x in pool_atual]:
+        _POOL_IMAGENS_GERAL = pool_atual
+        _FILA_IMAGENS_GERAL = []
+        _USADOS_IMAGENS_GERAL = set()
+
+    disponiveis = [
+        img for img in _POOL_IMAGENS_GERAL
+        if img.name not in _USADOS_IMAGENS_GERAL and str(img) not in _USADOS_IMAGENS_GERAL
+    ]
+    if not disponiveis:
+        _USADOS_IMAGENS_GERAL = set()
+        disponiveis = list(_POOL_IMAGENS_GERAL)
+
+    if not _FILA_IMAGENS_GERAL:
+        _FILA_IMAGENS_GERAL = list(disponiveis)
+        random.shuffle(_FILA_IMAGENS_GERAL)
+
+    escolhida = _FILA_IMAGENS_GERAL.pop()
+    _USADOS_IMAGENS_GERAL.add(escolhida.name)
+    _USADOS_IMAGENS_GERAL.add(str(escolhida))
+    if isinstance(STATE, dict):
+        hist = list(STATE.get("arquivos_usados") or [])
+        if escolhida.name not in hist:
+            hist.append(escolhida.name)
+        STATE["arquivos_usados"] = hist
+    return escolhida
+
+def _forcar_unica_ocorrencia_ativa():
+    if not isinstance(STATE, dict):
+        return
+    ocs = STATE.get("ocorrencias")
+    if isinstance(ocs, list) and len(ocs) > 1:
+        STATE["ocorrencias"] = [ocs[0]]
+
+# === SORTEIO_UNICO_SEM_REPETICAO_FIM ===
+
 async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     global STATE, _ULTIMO_ERRO_LOOP
     if not isinstance(STATE, dict):
         STATE = {}
     try:
         _ULTIMO_ERRO_LOOP = ""
+        _forcar_unica_ocorrencia_ativa()
         intervalo = 180
         agora = time.time()
         ocs_atuais = STATE.get("ocorrencias") if isinstance(STATE.get("ocorrencias"), list) else []
@@ -1017,16 +1058,7 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
             return None
         if not sem_historico and forcar_agora and ultima > 0 and (agora - ultima) < 15:
             return None
-        vistos = _arquivos_ja_vistos_set(STATE)
-        arq = _proximo_arquivo_aleatorio_sem_repeticao_imediata()
-        if arq is not None and str(arq.name).strip() in vistos:
-            for _ in range(60):
-                cand = _proximo_arquivo_aleatorio_sem_repeticao_imediata()
-                if cand is None:
-                    break
-                arq = cand
-                if str(arq.name).strip() not in vistos:
-                    break
+        arq = _sortear_imagem_sem_repeticao_geral()
         if arq is None:
             return None
         perfil = _perfil_para_arquivo(arq)
@@ -1044,10 +1076,6 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
         oc = _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_atual, img_b64)
         if isinstance(oc, dict):
             STATE["ocorrencias"] = [oc]
-        usados = list(STATE.get("arquivos_usados") or [])
-        if arq.name not in usados:
-            usados.append(arq.name)
-        STATE["arquivos_usados"] = usados
         return oc
     except Exception as exc:
         _ULTIMO_ERRO_LOOP = f"{type(exc).__name__}: {exc}"
@@ -1092,6 +1120,7 @@ threading.Thread(target=_keepalive, daemon=True).start()
 
 @app.get("/api/estado")
 async def api_estado():
+    _forcar_unica_ocorrencia_ativa()
     garantir_captura_inicial()
     ocs = carregar_ocorrencias_db()
     cads = listar_cadastros()
