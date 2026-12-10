@@ -1,3 +1,4 @@
+from PIL import ImageFilter
 import pathlib
 import asyncio
 import base64
