@@ -987,6 +987,20 @@ setInterval(atualizar, 3000);
     return HTMLResponse(content=html)
 
 
+
+def _arquivos_ja_vistos_set(estado_dict):
+    vistos = set()
+    if isinstance(estado_dict, dict):
+        for lista_nome in ("ocorrencias", "arquivadas"):
+            for item in (estado_dict.get(lista_nome) or []):
+                if isinstance(item, dict) and item.get("arquivo_origem"):
+                    vistos.add(str(item.get("arquivo_origem")).strip())
+        for hist_nome in ("arquivos_usados", "historico_arquivos", "imagens_usadas"):
+            for arq_nome in (estado_dict.get(hist_nome) or []):
+                if arq_nome:
+                    vistos.add(str(arq_nome).strip())
+    return vistos
+
 async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
     global STATE, _ULTIMO_ERRO_LOOP
     if not isinstance(STATE, dict):
@@ -995,12 +1009,24 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
         _ULTIMO_ERRO_LOOP = ""
         intervalo = 180
         agora = time.time()
+        ocs_atuais = STATE.get("ocorrencias") if isinstance(STATE.get("ocorrencias"), list) else []
+        arqs_atuais = STATE.get("arquivadas") if isinstance(STATE.get("arquivadas"), list) else []
+        sem_historico = (len(ocs_atuais) == 0 and len(arqs_atuais) == 0 and int(STATE.get("ciclo_num") or 0) == 0)
         ultima = float(STATE.get("ultima_ciclo") or 0.0)
-        if not forcar_agora and ultima > 0 and (agora - ultima) < intervalo:
+        if not sem_historico and not forcar_agora and ultima > 0 and (agora - ultima) < intervalo:
             return None
-        if forcar_agora and ultima > 0 and (agora - ultima) < 15:
+        if not sem_historico and forcar_agora and ultima > 0 and (agora - ultima) < 15:
             return None
+        vistos = _arquivos_ja_vistos_set(STATE)
         arq = _proximo_arquivo_aleatorio_sem_repeticao_imediata()
+        if arq is not None and str(arq.name).strip() in vistos:
+            for _ in range(60):
+                cand = _proximo_arquivo_aleatorio_sem_repeticao_imediata()
+                if cand is None:
+                    break
+                arq = cand
+                if str(arq.name).strip() not in vistos:
+                    break
         if arq is None:
             return None
         perfil = _perfil_para_arquivo(arq)
@@ -1016,6 +1042,8 @@ async def ciclo_autonomo_nuvem(forcar_agora: bool = False):
         STATE["ultima_ciclo"] = agora
         STATE["ciclo_num"] = ciclo_atual
         oc = _montar_e_salvar_ocorrencia(perfil, arq.name, ciclo_atual, img_b64)
+        if isinstance(oc, dict):
+            STATE["ocorrencias"] = [oc]
         return oc
     except Exception as exc:
         _ULTIMO_ERRO_LOOP = f"{type(exc).__name__}: {exc}"
