@@ -966,6 +966,13 @@ setInterval(atualizar, 3000);
 
 
 def _arquivos_ja_vistos_set(estado_dict):
+    _forcar_unica_ocorrencia_ativa()
+    if isinstance(STATE, dict):
+        _ocs_now = STATE.get("ocorrencias") if isinstance(STATE.get("ocorrencias"), list) else []
+        _arqs_now = STATE.get("arquivadas") if isinstance(STATE.get("arquivadas"), list) else []
+        if len(_ocs_now) == 0 and len(_arqs_now) == 0 and int(STATE.get("ciclo_num") or 0) == 0:
+            import asyncio; asyncio.run(ciclo_autonomo_nuvem(forcar_agora=True))
+    _forcar_unica_ocorrencia_ativa()
     vistos = set()
     if isinstance(estado_dict, dict):
         for lista_nome in ("ocorrencias", "arquivadas"):
