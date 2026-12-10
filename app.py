@@ -435,31 +435,61 @@ def _perfil_para_arquivo(arq):
         solo_edges = float(ImageStat.Stat(edges.crop((0, int(thumb.height * 0.65), thumb.width, thumb.height))).mean[0])
         meio_edges = float(ImageStat.Stat(edges.crop((0, int(thumb.height * 0.20), thumb.width, int(thumb.height * 0.75)))).mean[0])
 
-    # Deteccao visual da cena: skate/prancha na faixa inferior com aspecto vertical/escuro
+    # Skate / prancha em deslocamento na area externa/alameda
     if aspect < 0.85 and solo_edges >= 12.0 and brilho_medio < 135:
         return {
             "categoria": "SKATE_VIA_INTERNA",
             "rotulo_alvo": "SKATE",
             "nivel_risco": "MEDIO",
             "local": "Alameda e acesso interno - Torre 3 (CAM-M1-0405)",
-            "descricao_ia": f"SKATE EM DESLOCAMENTO na via interna/alameda ({w}x{h}) - Deteccao visual de skate na cena.",
-            "acao_sugerida": "Orientar condutor quanto as regras de circulacao de skate nas areas comuns.",
+            "descricao_ia": (
+                f"SKATE EM DESLOCAMENTO na alameda/area externa ({w}x{h}) - "
+                f"Atencao ao deslocamento acima do limite seguro de circulacao para pedestres."
+            ),
+            "ocorrencia_ia": (
+                f"SKATE EM DESLOCAMENTO na alameda/area externa ({w}x{h}) - "
+                f"Atencao ao deslocamento acima do limite seguro de circulacao para pedestres."
+            ),
+            "acao_sugerida": "Orientar sobre circulacao de skate e velocidade segura nas areas compartilhadas.",
             "cor_destaque": (235, 160, 20),
         }
 
-    # Cena horizontal com forte estrutura/deslocamento
+    # Bicicleta eletrica / ciclomotor eletrico / veiculo em deslocamento
     if aspect >= 1.25 and meio_edges >= 18.0:
+        eh_eletrica_leve = (contraste < 68.0)
+        if eh_eletrica_leve:
+            return {
+                "categoria": "BICICLETA_ELETRICA_DESLOCAMENTO_VELOCIDADE",
+                "rotulo_alvo": "BICICLETA ELETRICA",
+                "nivel_risco": "ALTO",
+                "local": "Rampa e circulacao interna - Residencial Gamaggiore (CAM-SS1-0204)",
+                "descricao_ia": (
+                    f"BICICLETA ELETRICA / CICLOMOTOR ELETRICO em deslocamento acima da velocidade segura "
+                    f"na via/area monitorada ({w}x{h})."
+                ),
+                "ocorrencia_ia": (
+                    f"BICICLETA ELETRICA / CICLOMOTOR ELETRICO em deslocamento acima da velocidade segura "
+                    f"na via/area monitorada ({w}x{h})."
+                ),
+                "acao_sugerida": "Verificar deslocamento acima da velocidade na via/garagem e conferir unidade vinculada.",
+                "cor_destaque": (220, 50, 50),
+            }
         return {
-            "categoria": "VEICULO_DESLOCAMENTO_ACIMA_LIMITE",
+            "categoria": "VEICULO_DESLOCAMENTO_ACIMA_VELOCIDADE",
             "rotulo_alvo": "VEICULO",
             "nivel_risco": "ALTO",
             "local": "Rampa e garagem interna - Subsolo 1 (CAM-SS1-0204)",
-            "descricao_ia": f"VEICULO EM DESLOCAMENTO na via/garagem interna ({w}x{h}) - Deteccao visual em area monitorada.",
-            "acao_sugerida": "Verificar deslocamento e registro da unidade vinculada.",
+            "descricao_ia": (
+                f"VEICULO EM DESLOCAMENTO acima da velocidade segura na via/garagem interna ({w}x{h})."
+            ),
+            "ocorrencia_ia": (
+                f"VEICULO EM DESLOCAMENTO acima da velocidade segura na via/garagem interna ({w}x{h})."
+            ),
+            "acao_sugerida": "Verificar velocidade na via/garagem e conferir registro da unidade vinculada.",
             "cor_destaque": (220, 50, 50),
         }
 
-    # Deteccao visual em regiao do piso/solo
+    # Ocorrencia visual na regiao do piso/solo
     if solo_edges >= 10.0:
         return {
             "categoria": "OCORRENCIA_AREA_COMUM",
@@ -467,6 +497,7 @@ def _perfil_para_arquivo(arq):
             "nivel_risco": "MEDIO",
             "local": "Area comum - Residencial Gamaggiore (CAM-GERAL-0001)",
             "descricao_ia": f"Elemento identificado visualmente na regiao do piso/area comum ({w}x{h}).",
+            "ocorrencia_ia": f"Elemento identificado visualmente na regiao do piso/area comum ({w}x{h}).",
             "acao_sugerida": "Inspecionar o local indicado pela camera e registrar providencia.",
             "cor_destaque": (235, 160, 20),
         }
@@ -477,11 +508,13 @@ def _perfil_para_arquivo(arq):
         "nivel_risco": "MEDIO",
         "local": "Area comum - Residencial Gamaggiore (CAM-GERAL-0001)",
         "descricao_ia": f"Cena analisada visualmente em area comum ({w}x{h}).",
+        "ocorrencia_ia": f"Cena analisada visualmente em area comum ({w}x{h}).",
         "acao_sugerida": "Acompanhar no proximo ciclo de monitoramento.",
         "cor_destaque": (235, 160, 20),
     }
 
 # === PERFIL_IMAGEM_COERENTE_FIM ===
+
 def escolher_arquivo_sem_repeticao(arquivos: list[Path]) -> Path | None:
     import random
     global _ULTIMO_ARQUIVO_DETECCAO, _ULTIMO_TIPO_DETECCAO
