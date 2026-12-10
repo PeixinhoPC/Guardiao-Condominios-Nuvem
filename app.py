@@ -1234,6 +1234,26 @@ async def relatorio_txt():
     garantir_captura_inicial()
     return PlainTextResponse(_montar_texto_relatorio_txt())
 
+# === ROTA_CAPTURAR_AGORA_INICIO ===
+
+@app.api_route("/api/capturar", methods=["GET", "POST"])
+@app.api_route("/api/analisar-agora", methods=["GET", "POST"])
+@app.api_route("/api/capturar-agora", methods=["GET", "POST"])
+async def api_capturar_agora():
+    _forcar_unica_ocorrencia_ativa()
+    oc = await ciclo_autonomo_nuvem(forcar_agora=True)
+    _forcar_unica_ocorrencia_ativa()
+    ocs = STATE.get("ocorrencias") if isinstance(STATE, dict) and isinstance(STATE.get("ocorrencias"), list) else []
+    return {
+        "ok": True,
+        "ciclo_num": STATE.get("ciclo_num", 0) if isinstance(STATE, dict) else 0,
+        "ocorrencia": oc or (ocs[0] if ocs else None),
+        "ocorrencias": ocs[:1],
+        "ultimo_erro": globals().get("_ULTIMO_ERRO_LOOP", ""),
+    }
+
+# === ROTA_CAPTURAR_AGORA_FIM ===
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app:app", host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
